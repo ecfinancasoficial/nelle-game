@@ -1,23 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { GameApp } from "@/game/GameApp";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Nossa História – Juntos em Todas as Fases" },
+      { name: "description", content: "Um jogo de aventura sobre a história de amor de Eduardo e Danelle: amor, família, fé e coragem." },
+      { property: "og:title", content: "Nossa História – Juntos em Todas as Fases" },
+      { property: "og:description", content: "Jogue a história de amor de Eduardo e Danelle, fase por fase." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: GameApp,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
-}

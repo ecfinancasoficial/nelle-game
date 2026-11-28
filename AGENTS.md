@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Game architecture
+- Story text lives only in `src/game/content.ts`; scenes read from it so a future admin area can edit content without touching game code.
+- Phaser is dynamically imported in `PhaserStage` (route is `ssr:false`); scenes talk to React only via the `Bridge` events, React owns menus/dialog/save.
+- Use Phaser ease names like "Sine.easeInOut" ("Sine.inOut" throws at runtime).
+- Dev-only `window.__game` exposes the Phaser game for scripted checks.
