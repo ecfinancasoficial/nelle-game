@@ -8,7 +8,7 @@ const SPEED = 260, RUN = 1.6, JUMP = 640;
 
 export class Phase1Scene extends Phaser.Scene {
   bridge!: Bridge; player!: Phaser.Physics.Arcade.Sprite; danelle!: Phaser.Physics.Arcade.Sprite;
-  keys!: Record<string, Phaser.Input.Keyboard.Key>;
+  keys!: Record<"LEFT" | "RIGHT" | "UP" | "A" | "D" | "W" | "SPACE" | "E" | "ENTER" | "SHIFT", Phaser.Input.Keyboard.Key>;
   collected = new Set<string>(); hearts = 0; heartsTotal = 0; score = 0;
   prompt!: Phaser.GameObjects.Text; jumpPrev = false; actPrev = false; wasAir = false; done = false;
   actQ = false; jumpQ = false;
@@ -79,7 +79,7 @@ export class Phase1Scene extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, W, H).startFollow(this.player, true, 0.08, 0.08, 0, 80);
     this.cameras.main.fadeIn(1200, 11, 31, 77);
     const kb = this.input.keyboard!;
-    this.keys = kb.addKeys("LEFT,RIGHT,UP,A,D,W,SPACE,E,ENTER,SHIFT") as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = kb.addKeys("LEFT,RIGHT,UP,A,D,W,SPACE,E,ENTER,SHIFT") as typeof this.keys;
     kb.on("keydown", (ev: KeyboardEvent) => {
       if (this.bridge.blocked() || ev.repeat) return;
       if (["e", "E", "Enter"].includes(ev.key)) this.actQ = true;
@@ -112,7 +112,7 @@ export class Phase1Scene extends Phaser.Scene {
     });
   }
 
-  update() {
+  override update() {
     const p = this.player; const body = p.body as Phaser.Physics.Arcade.Body;
     if (p.y > H + 60) { p.setPosition(Math.max(120, p.x - 260), 400); p.setVelocity(0, 0); this.cameras.main.flash(300, 255, 220, 150); }
     const near = Math.abs(p.x - this.danelle.x) < 110 && !this.done;
@@ -120,11 +120,11 @@ export class Phase1Scene extends Phaser.Scene {
     if (this.done || this.bridge.blocked()) { p.setVelocityX(0); this.jumpPrev = true; this.actPrev = true; this.actQ = this.jumpQ = false; return; }
 
     const i = this.bridge.input, k = this.keys;
-    const left = i.left || k.LEFT!.isDown || k.A!.isDown, right = i.right || k.RIGHT!.isDown || k.D!.isDown;
+    const left = i.left || k.LEFT.isDown || k.A.isDown, right = i.right || k.RIGHT.isDown || k.D.isDown;
     const jumpQ = this.jumpQ, actQ = this.actQ; this.jumpQ = this.actQ = false;
-    const jump = i.jump || k.UP!.isDown || k.W!.isDown || k.SPACE!.isDown;
-    const act = i.act || k.E!.isDown || k.ENTER!.isDown;
-    const sp = SPEED * (i.run || k.SHIFT!.isDown ? RUN : 1);
+    const jump = i.jump || k.UP.isDown || k.W.isDown || k.SPACE.isDown;
+    const act = i.act || k.E.isDown || k.ENTER.isDown;
+    const sp = SPEED * (i.run || k.SHIFT.isDown ? RUN : 1);
     p.setVelocityX(left ? -sp : right ? sp : 0);
     if (left) p.setFlipX(true); else if (right) p.setFlipX(false);
     const ground = body.blocked.down;
