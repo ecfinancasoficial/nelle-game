@@ -36,7 +36,11 @@ export class StoryScene extends Phaser.Scene {
   actQ = false;
   jumpQ = false;
 
-  // UX gamefeel: Coyote time & Jump buffering
+  // Interatividade especial: Toboágua
+  isSliding = false;
+  slideCooldown = false;
+
+  // Gamefeel: Coyote time & Jump buffering
   coyoteTimer = 0;
   jumpBufferTimer = 0;
   hudSyncTimer = 0;
@@ -57,6 +61,8 @@ export class StoryScene extends Phaser.Scene {
     this.score = 0;
     this.done = false;
     this.talkedMariana = false;
+    this.isSliding = false;
+    this.slideCooldown = false;
     this.familyNPCs = [];
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;
@@ -76,7 +82,7 @@ export class StoryScene extends Phaser.Scene {
     this.spawnCharacters(solids);
     this.spawnCollectibles();
 
-    // Prompt de interação com efeito de pulso
+    // Prompt de interação com destaque visual
     this.prompt = this.add
       .text(0, 0, "E / ✋ Interagir", {
         fontFamily: "Nunito, sans-serif",
@@ -99,7 +105,7 @@ export class StoryScene extends Phaser.Scene {
       ease: "Sine.easeInOut",
     });
 
-    // Câmera com seguimento suave
+    // Câmera suave
     this.cameras.main.setBounds(0, 0, W, H).startFollow(this.player, true, 0.08, 0.08, 0, 80);
     this.cameras.main.fadeIn(1000, 10, 25, 60);
 
@@ -192,7 +198,7 @@ export class StoryScene extends Phaser.Scene {
     this.player.setGravityY(1400).setSize(30, 80).setOffset(10, 6).setDepth(20);
     this.physics.add.collider(this.player, solids);
 
-    // Danelle (presente na maioria das fases como objetivo ou parceira)
+    // Danelle
     if (n !== 4) {
       const danelleX = n === 1 ? 3400 : n === 2 ? 2600 : n === 5 ? 3200 : 3300;
       this.danelle = this.physics.add.sprite(danelleX, 560, danelleTexture).setFlipX(true).setDepth(20);
@@ -210,7 +216,7 @@ export class StoryScene extends Phaser.Scene {
       this.tweens.add({ targets: this.mariana, scaleY: 1.04, yoyo: true, repeat: -1, duration: 800, ease: "Sine.easeInOut" });
     }
 
-    // Filhos de acordo com a fase
+    // Filhos
     if (n === 9) {
       const davi = this.physics.add.sprite(3100, 570, "davi_baby").setDepth(21);
       const miguel = this.physics.add.sprite(3160, 570, "miguel_baby").setDepth(21);
@@ -258,7 +264,6 @@ export class StoryScene extends Phaser.Scene {
 
     const plats = [
       [380, 530, 180],
-      [680, 440, 160],
       [980, 350, 200],
       [1300, 520, 160],
       [1650, 460, 200],
@@ -270,47 +275,277 @@ export class StoryScene extends Phaser.Scene {
     ];
     plats.forEach(([x, y, w]) => block(x!, y!, w!, 26));
 
-    if (n === 3) {
-      this.buildWaterSlide();
+    // Elementos cenográficos detalhados por fase
+    if (n === 1) {
+      this.buildPartyScene();
+    } else if (n === 2) {
+      this.buildRoomScene();
+    } else if (n === 3) {
+      this.buildWaterParkScene(solids);
     } else if (n === 4) {
       this.buildCarScene();
     } else if (n === 5) {
       this.buildChurchAltar();
+    } else if (n === 6) {
+      this.buildBahiaScene();
+    } else if (n === 7) {
+      this.buildTripsScene();
     } else if (n === 8) {
       this.buildHouseBuilding();
     } else if (n === 10) {
       this.buildMagicCastle();
+    } else if (n === 12) {
+      this.buildJoaoPessoaScene();
+    } else if (n === 13) {
+      this.buildRoutineScene();
     }
   }
 
-  buildWaterSlide() {
+  // Cenario Fase 1: Festa de Família Brasileira
+  buildPartyScene() {
     const g = this.add.graphics().setDepth(4);
-    g.lineStyle(16, 0x0284c7);
-    g.beginPath();
-    g.moveTo(700, 250);
-    g.lineTo(850, 320);
-    g.lineTo(1050, 460);
-    g.lineTo(1300, 600);
-    g.strokePath();
+    // Postes com varais de luzinhas piscando
+    for (let x = 300; x < W; x += 400) {
+      g.fillStyle(0x334155);
+      g.fillRect(x, 480, 8, 160);
+      // Fio curvado de luzes
+      g.lineStyle(2, 0xfde68a, 0.7);
+      g.beginPath();
+      g.moveTo(x + 4, 485);
+      g.lineTo(x + 200, 510);
+      g.lineTo(x + 400, 485);
+      g.strokePath();
 
-    g.lineStyle(8, 0xfacc15);
-    g.beginPath();
-    g.moveTo(700, 250);
-    g.lineTo(850, 320);
-    g.lineTo(1050, 460);
-    g.lineTo(1300, 600);
-    g.strokePath();
+      // Luzinhas coloridas suspensas
+      for (let lx = x + 30; lx < x + 380; lx += 45) {
+        const light = this.add.image(lx, 500 + Math.sin(lx) * 8, "orb").setScale(0.35).setDepth(5).setBlendMode(Phaser.BlendModes.ADD);
+        this.tweens.add({
+          targets: light,
+          alpha: 0.3,
+          yoyo: true,
+          repeat: -1,
+          duration: 600 + Math.random() * 400,
+        });
+      }
+    }
+
+    // Mesas de festa de madeira com toalhas xadrez
+    [600, 1400, 2200, 3000].forEach((tx) => {
+      g.fillStyle(0x78350f);
+      g.fillRect(tx, 590, 70, 50);
+      g.fillStyle(0xef4444);
+      g.fillRoundedRect(tx - 10, 580, 90, 14, 3);
+    });
   }
 
+  // Cenario Fase 2: Casa da Madrinha / Quarto Aconchegante
+  buildRoomScene() {
+    const g = this.add.graphics().setDepth(4);
+    // Janela com luz suave da tarde
+    g.fillStyle(0x38bdf8, 0.4);
+    g.fillRoundedRect(2500, 360, 90, 130, 8);
+    g.lineStyle(4, 0xffffff);
+    g.strokeRoundedRect(2500, 360, 90, 130, 8);
+    g.lineBetween(2545, 360, 2545, 490);
+    g.lineBetween(2500, 425, 2590, 425);
+
+    // Abajur com iluminação quente
+    const lampGlow = this.add.image(2680, 530, "orb").setScale(1.8).setDepth(6).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: lampGlow, alpha: 0.65, yoyo: true, repeat: -1, duration: 1500 });
+
+    // Tapete no chão do quarto
+    g.fillStyle(0xb91c1c, 0.8);
+    g.fillRoundedRect(2520, 630, 180, 10, 4);
+  }
+
+  // Cenario Fase 3: Parque Aquático Grandioso e Toboágua Jogável
+  buildWaterParkScene(solids: Phaser.Physics.Arcade.StaticGroup) {
+    const g = this.add.graphics().setDepth(4);
+
+    // 1. Torre de acesso do toboágua com degraus em escada
+    const block = (x: number, y: number, w: number, h: number) => {
+      this.add.tileSprite(x, y, w, h, "ground_water").setOrigin(0).setDepth(5);
+      const b = solids.create(x + w / 2, y + h / 2, undefined) as Phaser.Physics.Arcade.Sprite;
+      b.setVisible(false).setDisplaySize(w, h).refreshBody();
+    };
+
+    // Degraus da torre do toboágua
+    block(520, 540, 90, 22);
+    block(570, 450, 90, 22);
+    block(630, 350, 90, 22);
+    block(690, 250, 140, 24); // Plataforma no topo da torre!
+
+    // Estrutura de sustentação da torre
+    g.fillStyle(0x0369a1);
+    g.fillRect(730, 270, 14, 370);
+    g.fillRect(660, 370, 12, 270);
+    g.fillRect(600, 470, 12, 170);
+
+    // Placa no topo da torre
+    this.add
+      .text(760, 205, "🏊 ENTRADA DO TOBOÁGUA", {
+        fontFamily: "Nunito, sans-serif",
+        fontSize: "14px",
+        fontStyle: "bold",
+        color: "#ffffff",
+        backgroundColor: "#0284c7",
+        padding: { x: 8, y: 4 },
+      })
+      .setOrigin(0.5)
+      .setDepth(6);
+
+    // 2. Calha tubular 3D do Toboágua (desce de x=780, y=240 até a piscina em x=1540, y=620)
+    // Suportes do toboágua
+    g.fillStyle(0xffffff, 0.85);
+    g.fillRect(920, 320, 8, 320);
+    g.fillRect(1150, 430, 8, 210);
+    g.fillRect(1380, 520, 8, 120);
+
+    // Tubo externo ciano
+    g.lineStyle(24, 0x0284c7);
+    g.beginPath();
+    g.moveTo(780, 240);
+    g.lineTo(920, 300);
+    g.lineTo(1100, 410);
+    g.lineTo(1300, 510);
+    g.lineTo(1520, 615);
+    g.strokePath();
+
+    // Tubo interno amarelo vibrante
+    g.lineStyle(14, 0xfacc15);
+    g.beginPath();
+    g.moveTo(780, 240);
+    g.lineTo(920, 300);
+    g.lineTo(1100, 410);
+    g.lineTo(1300, 510);
+    g.lineTo(1520, 615);
+    g.strokePath();
+
+    // Reflexo de água na calha
+    g.lineStyle(4, 0xffffff, 0.8);
+    g.beginPath();
+    g.moveTo(785, 236);
+    g.lineTo(925, 296);
+    g.lineTo(1105, 406);
+    g.lineTo(1305, 506);
+    g.lineTo(1520, 612);
+    g.strokePath();
+
+    // 3. Piscina de chegada com água cristalina ondulando
+    g.fillStyle(0x38bdf8, 0.7);
+    g.fillRect(1460, 610, 240, 30);
+    for (let wx = 1470; wx < 1700; wx += 25) {
+      const drop = this.add.image(wx, 612, "spark").setScale(0.6).setDepth(6).setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({ targets: drop, y: 608, yoyo: true, repeat: -1, duration: 400 + (wx % 300) });
+    }
+
+    // 4. Guarda-sóis decorativos e palmeiras no parque
+    this.add.image(420, 560, "umbrella").setDepth(6);
+    this.add.image(1850, 560, "umbrella").setDepth(6);
+    this.add.image(2150, 540, "palm").setScale(0.85).setDepth(4);
+    this.add.image(2800, 540, "palm").setScale(0.95).setDepth(4);
+  }
+
+  // Mecânica interativa de descer no toboágua
+  startWaterSlide() {
+    if (this.isSliding || this.slideCooldown) return;
+    this.isSliding = true;
+    this.slideCooldown = true;
+
+    const p = this.player;
+    const body = p.body as Phaser.Physics.Arcade.Body;
+    body.setAllowGravity(false);
+    p.setVelocity(0, 0);
+    p.setTexture("eduardo_slide");
+    p.setPosition(770, 220);
+
+    this.floatingText(p.x, p.y - 30, "🌊 Uhuuul! Lá vai!", "#38bdf8");
+    this.bridge.emit({ type: "sfx", name: "collect" });
+
+    // Caminho da descida rápida e emocionante
+    const trackPoints = [
+      { x: 780, y: 220 },
+      { x: 920, y: 285 },
+      { x: 1100, y: 395 },
+      { x: 1300, y: 495 },
+      { x: 1530, y: 605 },
+    ];
+
+    let step = 0;
+    const runStep = () => {
+      if (step >= trackPoints.length - 1) {
+        // Chegou na piscina: Grande SPLASH!
+        this.burstWater(1530, 610, 40);
+        this.burst(1530, 610, 0x38bdf8, 30);
+        this.cameras.main.shake(200, 0.008);
+        this.bridge.emit({ type: "sfx", name: "land" });
+        this.bridge.emit({ type: "sfx", name: "success" });
+
+        this.floatingText(1530, 570, "🌊 SPLASH! +150 pts no Toboágua!", "#fde047");
+        this.score += 150;
+        this.hud();
+
+        // Salto para fora da piscina
+        body.setAllowGravity(true);
+        p.setTexture("eduardo");
+        p.setVelocityY(-420);
+        p.setVelocityX(180);
+        this.isSliding = false;
+
+        this.time.delayedCall(2000, () => {
+          this.slideCooldown = false;
+        });
+        return;
+      }
+
+      step++;
+      const nextPt = trackPoints[step]!;
+      // Efeito de espirros contínuos na descida
+      this.burstWater(p.x, p.y, 6);
+      this.bridge.emit({ type: "sfx", name: "jump" });
+
+      this.tweens.add({
+        targets: p,
+        x: nextPt.x,
+        y: nextPt.y,
+        duration: 280,
+        ease: "Quad.easeIn",
+        onComplete: runStep,
+      });
+    };
+
+    runStep();
+  }
+
+  burstWater(x: number, y: number, n: number) {
+    const e = this.add.particles(x, y, "water_drop", {
+      speed: { min: 90, max: 280 },
+      lifespan: 700,
+      scale: { start: 1, end: 0.2 },
+      gravityY: 600,
+      emitting: false,
+    });
+    e.explode(n);
+    this.time.delayedCall(900, () => e.destroy());
+  }
+
+  // Cenario Fase 4: O Carro e a Noite Estrelada
   buildCarScene() {
     const g = this.add.graphics().setDepth(6);
+    // Carro estilizado
     g.fillStyle(0x1e293b);
     g.fillRoundedRect(1400, 560, 260, 80, 12);
     g.fillStyle(0x334155);
     g.fillRoundedRect(1440, 510, 180, 60, 8);
+    // Vidros com reflexo da noite
     g.fillStyle(0x38bdf8, 0.7);
     g.fillRect(1460, 520, 60, 40);
     g.fillRect(1540, 520, 60, 40);
+    // Faróis dianteiros iluminando o chão
+    const cone = this.add.graphics().setDepth(5);
+    cone.fillStyle(0xfef08a, 0.25);
+    cone.fillTriangle(1660, 580, 1850, 530, 1850, 640);
+    // Rodas
     g.fillStyle(0x0f172a);
     g.fillCircle(1460, 640, 24);
     g.fillCircle(1620, 640, 24);
@@ -319,36 +554,139 @@ export class StoryScene extends Phaser.Scene {
     g.fillCircle(1620, 640, 10);
   }
 
+  // Cenario Fase 5: Igreja Católica e Altar do Casamento
   buildChurchAltar() {
     const g = this.add.graphics().setDepth(6);
+    // Tapete vermelho central até o altar
+    g.fillStyle(0x991b1b, 0.9);
+    g.fillRect(1200, 634, 1900, 8);
+
+    // Bancos de madeira da igreja com convidados
+    for (let bx = 1350; bx < 2900; bx += 220) {
+      g.fillStyle(0x78350f);
+      g.fillRoundedRect(bx, 580, 60, 50, 4);
+      g.fillStyle(0x451a03);
+      g.fillRect(bx + 10, 570, 40, 12);
+    }
+
+    // Altar da igreja católica decorado
     g.fillStyle(0xffffff);
     g.fillRoundedRect(3100, 560, 220, 80, 6);
     g.fillStyle(0xfde047);
     g.fillRect(3110, 570, 200, 6);
     this.add.image(3210, 510, "cross").setScale(1.4).setDepth(7);
+
+    // Flores brancas e douradas ao lado do altar
+    g.fillStyle(0xffffff);
+    g.fillCircle(3090, 580, 8);
+    g.fillCircle(3330, 580, 8);
+    g.fillStyle(0xfde047);
+    g.fillCircle(3090, 580, 4);
+    g.fillCircle(3330, 580, 4);
   }
 
+  // Cenario Fase 6: Casinha Aconchegante na Bahia
+  buildBahiaScene() {
+    const g = this.add.graphics().setDepth(4);
+    // Telhado colonial terracota da casinha
+    g.fillStyle(0xb45309);
+    g.fillTriangle(2400, 480, 2600, 400, 2800, 480);
+    g.fillStyle(0xfef3c7);
+    g.fillRect(2430, 480, 340, 160);
+    // Janelas coloniais azuis abertas
+    g.fillStyle(0x0284c7);
+    g.fillRect(2470, 520, 50, 60);
+    g.fillRect(2680, 520, 50, 60);
+    // Coqueiro no quintal
+    this.add.image(2950, 540, "palm").setScale(0.95).setDepth(4);
+  }
+
+  // Cenario Fase 7: Viagens (Gramado, Noronha e Maragogi)
+  buildTripsScene() {
+    // 1. Gramado (x = 800)
+    const chalé = this.add.graphics().setDepth(4);
+    chalé.fillStyle(0x78350f);
+    chalé.fillTriangle(700, 520, 820, 430, 940, 520);
+    chalé.fillStyle(0x451a03);
+    chalé.fillRect(730, 520, 180, 120);
+    this.add.text(820, 410, "🌲 Gramado", { fontSize: "16px", fontStyle: "bold", color: "#fef08a" }).setOrigin(0.5);
+
+    // 2. Fernando de Noronha (x = 1900)
+    this.add.image(1850, 550, "palm").setScale(0.9).setDepth(4);
+    this.add.text(1950, 420, "🏖️ Fernando de Noronha", { fontSize: "16px", fontStyle: "bold", color: "#38bdf8" }).setOrigin(0.5);
+
+    // 3. Maragogi (x = 3000)
+    this.add.image(2900, 570, "umbrella").setDepth(6);
+    this.add.text(3050, 420, "🐠 Maragogi", { fontSize: "16px", fontStyle: "bold", color: "#67e8f9" }).setOrigin(0.5);
+  }
+
+  // Cenario Fase 8: Construção da Casa Própria em Recife
   buildHouseBuilding() {
     const g = this.add.graphics().setDepth(4);
+    // Andaimes e paredes subindo
     g.fillStyle(0xb45309);
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < 8; c++) {
         g.fillRect(2800 + c * 38, 480 + r * 22, 34, 18);
       }
     }
+    // Telhado de madeira
     g.fillStyle(0x78350f);
     g.fillTriangle(2780, 480, 2950, 400, 3120, 480);
+    // Placa do sonho
+    this.add.text(2950, 380, "🏡 Nosso Lar em Recife", { fontSize: "15px", fontStyle: "bold", color: "#fde047" }).setOrigin(0.5);
   }
 
+  // Cenario Fase 10: Disney e o Castelo Encantado
   buildMagicCastle() {
     const g = this.add.graphics().setDepth(3);
-    g.fillStyle(0x3b82f6, 0.7);
-    g.fillRect(2900, 280, 240, 360);
-    g.fillTriangle(2880, 280, 2940, 180, 3000, 280);
-    g.fillTriangle(3040, 280, 3100, 180, 3160, 280);
-    g.fillTriangle(2960, 220, 3020, 120, 3080, 220);
+    g.fillStyle(0x3b82f6, 0.75);
+    g.fillRect(2900, 260, 240, 380);
+    g.fillTriangle(2880, 260, 2940, 160, 3000, 260);
+    g.fillTriangle(3040, 260, 3100, 160, 3160, 260);
+    g.fillTriangle(2960, 200, 3020, 90, 3080, 200);
+    // Janelas encantadas iluminadas
     g.fillStyle(0xfde047, 0.85);
-    g.fillRoundedRect(2980, 330, 80, 120, 40);
+    g.fillRoundedRect(2980, 320, 80, 120, 40);
+
+    // Balões flutuando no parque
+    [2600, 2750, 3250].forEach((bx, i) => {
+      const b = this.add.image(bx, 480, "balloon").setDepth(5);
+      this.tweens.add({ targets: b, y: 440, yoyo: true, repeat: -1, duration: 1200 + i * 300, ease: "Sine.easeInOut" });
+    });
+  }
+
+  // Cenario Fase 12: João Pessoa (Orla, Coqueiros e Igreja)
+  buildJoaoPessoaScene() {
+    this.add.image(600, 540, "palm").setScale(0.95).setDepth(4);
+    this.add.image(1400, 540, "palm").setScale(0.85).setDepth(4);
+    this.add.image(2200, 540, "palm").setScale(0.95).setDepth(4);
+
+    // Fachada da Paróquia de João Pessoa
+    const g = this.add.graphics().setDepth(4);
+    g.fillStyle(0xffffff);
+    g.fillRoundedRect(3100, 420, 240, 220, 10);
+    g.fillTriangle(3080, 420, 3220, 320, 3360, 420);
+    this.add.image(3220, 310, "cross").setScale(1.2).setDepth(5);
+  }
+
+  // Cenario Fase 13: Pracinha e Rotina em Família
+  buildRoutineScene() {
+    // Árvores da pracinha
+    [800, 1800, 2800].forEach((ax) => {
+      const g = this.add.graphics().setDepth(4);
+      g.fillStyle(0x713f12);
+      g.fillRect(ax - 10, 490, 20, 150);
+      g.fillStyle(0x15803d);
+      g.fillCircle(ax, 460, 60);
+      g.fillCircle(ax - 30, 480, 45);
+      g.fillCircle(ax + 30, 480, 45);
+    });
+
+    // Mesa de almoço de família
+    const g = this.add.graphics().setDepth(5);
+    g.fillStyle(0x92400e);
+    g.fillRoundedRect(3180, 580, 120, 60, 6);
   }
 
   spawnCollectibles() {
@@ -395,7 +733,6 @@ export class StoryScene extends Phaser.Scene {
         this.collectedItems++;
         this.score += 100;
 
-        // Feedback sonoro e visual imediato no jogo
         this.floatingText(x!, y! - 20, `+100  ${item.emoji} ${item.title}`, "#ffdf79");
         this.bridge.emit({ type: "sfx", name: "collect" });
         this.bridge.emit({ type: "collect", item });
@@ -403,7 +740,6 @@ export class StoryScene extends Phaser.Scene {
       });
     });
 
-    // Corações dourados colecionáveis
     const heartSpots = [
       [480, 480],
       [760, 390],
@@ -449,7 +785,8 @@ export class StoryScene extends Phaser.Scene {
 
     this.time.delayedCall(1000, () => {
       const sfxName = this.chapterNumber === 5 ? "rock" : this.chapterNumber === 10 ? "firework" : "success";
-      this.bridge.emit({ type: "sfx", name: sfxName });
+      this.bridge.emit({ type: "sfx", name: "success" });
+      if (sfxName !== "success") this.bridge.emit({ type: "sfx", name: sfxName });
 
       const px = this.danelle ? this.danelle.x - 24 : this.player.x;
       const py = this.danelle ? this.danelle.y - 60 : this.player.y - 60;
@@ -481,6 +818,8 @@ export class StoryScene extends Phaser.Scene {
     const p = this.player;
     const body = p.body as Phaser.Physics.Arcade.Body;
 
+    if (this.isSliding) return;
+
     if (p.y > H + 60) {
       p.setPosition(Math.max(120, p.x - 280), 400);
       p.setVelocity(0, 0);
@@ -491,7 +830,12 @@ export class StoryScene extends Phaser.Scene {
     const targetNPC = this.danelle || this.player;
     const nearTarget = (this.danelle ? Math.abs(p.x - this.danelle.x) < 120 : p.x > 2600) && !this.done;
 
-    if (nearMariana) {
+    // Checagem de entrada no Toboágua (Fase 3)
+    const nearSlide = this.chapterNumber === 3 && p.x >= 710 && p.x <= 820 && p.y <= 270;
+
+    if (nearSlide) {
+      this.prompt.setVisible(true).setPosition(760, 195).setText("E / ✋ Descer no Toboágua! 🌊");
+    } else if (nearMariana) {
       this.prompt.setVisible(true).setPosition(this.mariana!.x, this.mariana!.y - 75).setText("E / ✋ Falar com Mariana");
     } else if (nearTarget) {
       this.prompt.setVisible(true).setPosition(targetNPC.x, targetNPC.y - 75).setText("E / ✋ Conversar");
@@ -499,7 +843,7 @@ export class StoryScene extends Phaser.Scene {
       this.prompt.setVisible(false);
     }
 
-    // Sincronizar HUD a cada 400ms para rastreamento de waypoint
+    // Sincronizar HUD a cada 400ms
     this.hudSyncTimer += delta;
     if (this.hudSyncTimer > 400) {
       this.hudSyncTimer = 0;
@@ -569,16 +913,21 @@ export class StoryScene extends Phaser.Scene {
     p.scaleY += (1 - p.scaleY) * 0.2;
     p.setAngle(ground && (left || right) ? Math.sin(this.time.now / 70) * 5 : 0);
 
+    // Ações ao interagir
     if ((act && !this.actPrev) || actQ) {
-      const dialogs = chapterDialogsData[this.chapterNumber];
-      if (nearMariana && dialogs?.mid) {
-        this.mariana!.setFlipX(p.x < this.mariana!.x);
-        this.currentDialogId = "mid";
-        this.bridge.emit({ type: "dialog", id: "mid", lines: dialogs.mid });
-      } else if (nearTarget && dialogs?.final) {
-        if (this.danelle) this.danelle.setFlipX(p.x < this.danelle.x);
-        this.currentDialogId = "final";
-        this.bridge.emit({ type: "dialog", id: "final", lines: dialogs.final });
+      if (nearSlide) {
+        this.startWaterSlide();
+      } else {
+        const dialogs = chapterDialogsData[this.chapterNumber];
+        if (nearMariana && dialogs?.mid) {
+          this.mariana!.setFlipX(p.x < this.mariana!.x);
+          this.currentDialogId = "mid";
+          this.bridge.emit({ type: "dialog", id: "mid", lines: dialogs.mid });
+        } else if (nearTarget && dialogs?.final) {
+          if (this.danelle) this.danelle.setFlipX(p.x < this.danelle.x);
+          this.currentDialogId = "final";
+          this.bridge.emit({ type: "dialog", id: "final", lines: dialogs.final });
+        }
       }
     }
 
@@ -614,9 +963,16 @@ export class StoryScene extends Phaser.Scene {
         win.fillRoundedRect(i + 15, 95, 70, 150, 35);
       }
     } else if (bgType === "waterpark") {
+      // Céu azul tropical com sol radiante e nuvens
       sky.fillGradientStyle(0x0284c7, 0x38bdf8, 0x7dd3fc, 0xbae6fd, 1);
       sky.fillRect(0, 0, 1280, H);
-      this.add.circle(1050, 120, 60, 0xfef08a).setScrollFactor(0.02);
+      // Sol brilhante
+      this.add.circle(1050, 120, 65, 0xfef08a).setScrollFactor(0.02);
+      this.add.circle(1050, 120, 80, 0xffedd5, 0.35).setScrollFactor(0.02);
+      // Nuvens passando
+      this.add.image(200, 90, "cloud").setScrollFactor(0.05);
+      this.add.image(750, 140, "cloud").setScale(0.8).setScrollFactor(0.06);
+      this.add.image(1150, 80, "cloud").setScale(1.2).setScrollFactor(0.04);
     } else if (bgType === "disney") {
       sky.fillGradientStyle(0x0f172a, 0x1e1b4b, 0x312e81, 0x4338ca, 1);
       sky.fillRect(0, 0, 1280, H);
@@ -627,6 +983,8 @@ export class StoryScene extends Phaser.Scene {
       sky.fillGradientStyle(0x0369a1, 0x0ea5e9, 0xf59e0b, 0xfde68a, 1);
       sky.fillRect(0, 0, 1280, H);
       this.add.circle(850, 420, 70, 0xfef08a).setScrollFactor(0.03);
+      this.add.image(300, 180, "cloud").setScale(0.9).setScrollFactor(0.05);
+      this.add.image(950, 140, "cloud").setScale(1.1).setScrollFactor(0.04);
     } else {
       sky.fillGradientStyle(0x0b1f4d, 0x1e1b4b, 0xf08a4b, 0xf6c177, 1);
       sky.fillRect(0, 0, 1280, H);
