@@ -24,6 +24,7 @@ export function GameApp() {
   const [dialog, setDialog] = useState<{ id: string; lines: Line[]; i: number } | null>(null);
   const [toast, setToast] = useState<{ emoji: string; title: string; desc: string } | null>(null);
   const [selectedMemory, setSelectedMemory] = useState<Memory | null>(null);
+  const [showPhoneMinigame, setShowPhoneMinigame] = useState(false);
   const [result, setResult] = useState<{ chapter: number; score: number; newMedals: string[]; memoryTitle?: string } | null>(null);
   const [paused, setPaused] = useState(false);
 
@@ -36,7 +37,7 @@ export function GameApp() {
   } | null>(null);
 
   const blockedRef = useRef(false);
-  blockedRef.current = !!dialog || paused;
+  blockedRef.current = !!dialog || paused || showPhoneMinigame;
 
   useEffect(() => {
     const s = loadSave();
@@ -71,7 +72,10 @@ export function GameApp() {
     if (e.type === "sfx") audio.sfx(e.name);
     if (e.type === "dialog") setDialog({ id: e.id, lines: e.lines, i: 0 });
 
-    // UX: Notificação clara ao coletar cada item
+    if (e.type === "phone_minigame") {
+      setShowPhoneMinigame(true);
+    }
+
     if (e.type === "collect") {
       const item: CollectItem = e.item;
       update((s) => ({ ...s, memories: addUnique(s.memories, item.id) }));
@@ -163,6 +167,7 @@ export function GameApp() {
     setPaused(false);
     setDialog(null);
     setToast(null);
+    setShowPhoneMinigame(false);
     setScreen("play");
   };
 
@@ -228,8 +233,19 @@ export function GameApp() {
           </div>
         )}
 
+        {/* Minigame Interativo do Celular no Carro (Fase 4 - O Pedido de Noivado) */}
+        {showPhoneMinigame && (
+          <PhoneMinigame
+            onComplete={() => {
+              setShowPhoneMinigame(false);
+              gameRef.current?.events.emit("phoneComplete");
+            }}
+            onClose={() => setShowPhoneMinigame(false)}
+          />
+        )}
+
         {/* Controles para Celular / Tablet */}
-        <TouchControls bridge={bridge} />
+        {!paused && !showPhoneMinigame && <TouchControls bridge={bridge} />}
 
         {/* Caixa de Diálogo */}
         {dialog && (
@@ -456,10 +472,11 @@ export function GameApp() {
               <div className="font-display text-foreground font-semibold mb-1">Controles do Jogo:</div>
               <ul className="list-disc list-inside space-y-1 text-xs">
                 <li><strong className="text-gold">Andar:</strong> Setas Direita/Esquerda ou teclas A / D</li>
-                <li><strong className="text-gold">Pular:</strong> Espaço, Seta Cima ou tecla W</li>
+                <li><strong className="text-gold">Pular & Salto Duplo:</strong> Espaço, Seta Cima ou tecla W (pressione no ar para salto duplo)</li>
                 <li><strong className="text-gold">Correr:</strong> Tecla Shift</li>
                 <li><strong className="text-gold">Interagir:</strong> Tecla E ou Enter</li>
                 <li><strong className="text-gold">Pausar:</strong> Tecla Esc ou P</li>
+                <li><strong className="text-gold">Disney (Fase 10):</strong> Clique no céu para estourar fogos de artifício mágicos</li>
                 <li><strong className="text-gold">Celular / Toque:</strong> Botões direcionais e de ação na tela</li>
               </ul>
             </div>
@@ -540,6 +557,199 @@ export function GameApp() {
             </div>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+// Minigame Interativo do Celular no Carro (Fase 4 - O Pedido de Noivado)
+function PhoneMinigame({
+  onComplete,
+  onClose,
+}: {
+  onComplete: () => void;
+  onClose: () => void;
+}) {
+  const [part1, setPart1] = useState<string | null>(null);
+  const [part2, setPart2] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [replied, setReplied] = useState(false);
+
+  const fullMessage = `${part1 || ""} ${part2 || ""} 💍 Quer casar comigo e construir uma vida inteira juntos?`.trim();
+
+  const handleSend = () => {
+    setSent(true);
+    setTyping(true);
+    audio.sfx("snap");
+    setTimeout(() => {
+      setTyping(false);
+      setReplied(true);
+      audio.sfx("success");
+    }, 1800);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-night/85 backdrop-blur-md flex items-center justify-center p-3 z-50 animate-in fade-in">
+      <div className="w-full max-w-sm rounded-[38px] bg-slate-900 border-4 border-slate-700 shadow-2xl overflow-hidden flex flex-col h-[580px] max-h-[92vh] relative">
+        {/* Barra Superior do Smartphone */}
+        <div className="bg-slate-950 px-5 py-2 flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800">
+          <span>20:15</span>
+          <div className="w-20 h-3.5 bg-slate-900 rounded-full mx-auto" />
+          <div className="flex items-center gap-1">
+            <span>4G</span>
+            <span>📶</span>
+            <span>🔋</span>
+          </div>
+        </div>
+
+        {/* Cabeçalho do Chat com Danelle */}
+        <div className="bg-slate-800/90 px-4 py-2.5 flex items-center justify-between border-b border-slate-700">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-full bg-gold/20 flex items-center justify-center text-lg border border-gold/40">
+              💛
+            </div>
+            <div>
+              <div className="font-bold text-sm text-foreground flex items-center gap-1.5">
+                Danelle <span className="text-[10px] text-amber-300">💍 Amor</span>
+              </div>
+              <div className="text-[11px] text-emerald-400 flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-pulse" />
+                online
+              </div>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-white text-xs px-2 py-1 rounded">
+            ✕
+          </button>
+        </div>
+
+        {/* Área de Mensagens / Conversa */}
+        <div className="flex-1 p-3 overflow-y-auto space-y-3 bg-gradient-to-b from-slate-900 to-slate-950 text-xs">
+          <div className="text-center my-1 text-[10px] text-slate-500">
+            Dentro do carro ao entardecer
+          </div>
+
+          {!sent ? (
+            <div className="space-y-3 animate-in fade-in">
+              <div className="bg-slate-800/80 p-2.5 rounded-2xl border border-slate-700 text-slate-200">
+                <p className="font-semibold text-gold mb-1">Passo 1: Como começar a declaração?</p>
+                <div className="space-y-1.5 mt-2">
+                  <button
+                    onClick={() => setPart1("Danelle, meu amor... desde que te conheci, tudo ganhou um novo sentido.")}
+                    className={`w-full text-left p-2 rounded-xl transition border text-[11px] ${
+                      part1?.includes("novo sentido") ? "bg-gold/20 border-gold text-gold font-medium" : "bg-slate-900/60 border-slate-700 text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    "Danelle, meu amor... desde que te conheci, tudo ganhou um novo sentido."
+                  </button>
+                  <button
+                    onClick={() => setPart1("Danelle... cada momento ao seu lado é a certeza do que Deus preparou para nós.")}
+                    className={`w-full text-left p-2 rounded-xl transition border text-[11px] ${
+                      part1?.includes("Deus preparou") ? "bg-gold/20 border-gold text-gold font-medium" : "bg-slate-900/60 border-slate-700 text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    "Danelle... cada momento ao seu lado é a certeza do que Deus preparou para nós."
+                  </button>
+                </div>
+              </div>
+
+              {part1 && (
+                <div className="bg-slate-800/80 p-2.5 rounded-2xl border border-slate-700 text-slate-200 animate-in fade-in">
+                  <p className="font-semibold text-gold mb-1">Passo 2: Qual promessa fazer?</p>
+                  <div className="space-y-1.5 mt-2">
+                    <button
+                      onClick={() => setPart2("Quero construir uma família e caminhar de mãos dadas com você para sempre.")}
+                      className={`w-full text-left p-2 rounded-xl transition border text-[11px] ${
+                        part2?.includes("família") ? "bg-gold/20 border-gold text-gold font-medium" : "bg-slate-900/60 border-slate-700 text-slate-300 hover:bg-slate-800"
+                      }`}
+                    >
+                      "Quero construir uma família e caminhar de mãos dadas com você para sempre."
+                    </button>
+                    <button
+                      onClick={() => setPart2("Você é minha melhor companheira e a pessoa com quem quero viver todos os meus dias.")}
+                      className={`w-full text-left p-2 rounded-xl transition border text-[11px] ${
+                        part2?.includes("companheira") ? "bg-gold/20 border-gold text-gold font-medium" : "bg-slate-900/60 border-slate-700 text-slate-300 hover:bg-slate-800"
+                      }`}
+                    >
+                      "Você é minha melhor companheira e a pessoa com quem quero viver todos os meus dias."
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {part1 && part2 && (
+                <div className="bg-emerald-950/40 p-2.5 rounded-2xl border border-emerald-500/40 text-emerald-200 animate-in fade-in">
+                  <span className="font-bold text-amber-300 block mb-1">Passo 3: A pergunta mais importante da vida:</span>
+                  <p className="italic text-[11px]">"💍 Quer casar comigo e construir uma vida inteira juntos?"</p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3 animate-in fade-in">
+              {/* Mensagem enviada por Eduardo */}
+              <div className="flex justify-end">
+                <div className="max-w-[85%] bg-emerald-600 text-white p-3 rounded-2xl rounded-tr-none shadow-md text-[11px] leading-relaxed">
+                  <p>{fullMessage}</p>
+                  <span className="text-[9px] text-emerald-200 block text-right mt-1">20:16 ✓✓</span>
+                </div>
+              </div>
+
+              {/* Indicador de digitando */}
+              {typing && (
+                <div className="flex items-center gap-1.5 text-slate-400 text-[11px] italic bg-slate-800/60 px-3 py-1.5 rounded-full w-fit animate-pulse">
+                  <span>Danelle está digitando</span>
+                  <span className="flex gap-0.5">
+                    <span className="w-1 h-1 rounded-full bg-slate-400 animate-bounce" />
+                    <span className="w-1 h-1 rounded-full bg-slate-400 animate-bounce delay-100" />
+                    <span className="w-1 h-1 rounded-full bg-slate-400 animate-bounce delay-200" />
+                  </span>
+                </div>
+              )}
+
+              {/* Resposta emocionante de Danelle */}
+              {replied && (
+                <div className="flex justify-start animate-in zoom-in-95">
+                  <div className="max-w-[90%] bg-amber-500/20 border-2 border-gold text-foreground p-3.5 rounded-2xl rounded-tl-none shadow-lg text-[11px] leading-relaxed">
+                    <span className="font-bold text-gold block mb-1">Danelle respondeu:</span>
+                    <p className="font-medium text-white text-xs">
+                      "SIM! Mil vezes SIM, meu amor! Eu aceito de todo o meu coração construir a nossa vida juntos! 💍💛✨"
+                    </p>
+                    <span className="text-[9px] text-gold/70 block text-right mt-1">20:17</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Barra Inferior com Botão de Ação */}
+        <div className="bg-slate-950 p-3 border-t border-slate-800">
+          {!sent ? (
+            <button
+              disabled={!part1 || !part2}
+              onClick={handleSend}
+              className={`w-full py-2.5 rounded-full font-display font-bold text-sm transition flex items-center justify-center gap-2 ${
+                part1 && part2
+                  ? "bg-gold text-night shadow-gold hover:scale-[1.02] active:scale-95 cursor-pointer"
+                  : "bg-slate-800 text-slate-500 cursor-not-allowed"
+              }`}
+            >
+              <span>Enviar Pedido de Noivado</span> ✈️
+            </button>
+          ) : replied ? (
+            <button
+              onClick={onComplete}
+              className="w-full py-2.5 rounded-full bg-gold text-night font-display font-bold text-sm shadow-gold hover:scale-[1.02] active:scale-95 transition flex items-center justify-center gap-2 animate-bounce"
+            >
+              <span>Celebrar o Noivado! 💍</span>
+            </button>
+          ) : (
+            <div className="text-center text-xs text-slate-400 py-1 font-sans">
+              Aguardando a resposta de Danelle... 💛
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

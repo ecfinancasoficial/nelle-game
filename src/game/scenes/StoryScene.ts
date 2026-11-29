@@ -83,6 +83,20 @@ export class StoryScene extends Phaser.Scene {
 
     this.spawnCharacters(solids);
     this.spawnCollectibles();
+    this.createWeatherEffects();
+
+    // Fogos interativos clicáveis na fase da Disney
+    if (this.chapterNumber === 10) {
+      this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+        if (pointer.worldY < 480 && !this.done) {
+          this.launchFirework(pointer.worldX, pointer.worldY);
+        }
+      });
+    }
+
+    // Ouvinte para conclusão do minigame do celular no carro (Fase 4)
+    this.game.events.on("phoneComplete", this.onPhoneComplete, this);
+    this.events.once("shutdown", () => this.game.events.off("phoneComplete", this.onPhoneComplete, this));
 
     // Prompt de interação com destaque visual
     this.prompt = this.add
@@ -842,9 +856,13 @@ export class StoryScene extends Phaser.Scene {
 
     // Checagem de entrada no Toboágua (Fase 3)
     const nearSlide = this.chapterNumber === 3 && p.x >= 710 && p.x <= 820 && p.y <= 270;
+    // Checagem de interação com o Carro (Fase 4 - Pedido de Noivado)
+    const nearCar = this.chapterNumber === 4 && p.x >= 1380 && p.x <= 1680 && !this.done;
 
     if (nearSlide) {
       this.prompt.setVisible(true).setPosition(760, 195).setText("E / ✋ Descer no Toboágua! 🌊");
+    } else if (nearCar) {
+      this.prompt.setVisible(true).setPosition(1530, 480).setText("E / ✋ Abrir Celular e Enviar Pedido! 💍");
     } else if (nearMariana) {
       this.prompt.setVisible(true).setPosition(this.mariana!.x, this.mariana!.y - 75).setText("E / ✋ Falar com Mariana");
     } else if (nearTarget) {
@@ -938,6 +956,9 @@ export class StoryScene extends Phaser.Scene {
     if ((act && !this.actPrev) || actQ) {
       if (nearSlide) {
         this.startWaterSlide();
+      } else if (nearCar) {
+        p.setVelocity(0, 0);
+        this.bridge.emit({ type: "phone_minigame" });
       } else {
         const dialogs = chapterDialogsData[this.chapterNumber];
         if (nearMariana && dialogs?.mid) {
@@ -1029,5 +1050,110 @@ export class StoryScene extends Phaser.Scene {
     layer(0.15, 0x4c1d95, 600, 100, 240);
     layer(0.35, 0x312e81, 640, 120, 280);
     layer(0.6, 0x1e1b4b, 680, 80, 220);
+  }
+
+  // Efeitos climáticos e ambientais sutis por fase
+  createWeatherEffects() {
+    const n = this.chapterNumber;
+    if (n === 1) {
+      // Confetes da festa familiar
+      this.add
+        .particles(0, 0, "confetti", {
+          x: { min: 0, max: W },
+          y: -20,
+          lifespan: 5500,
+          speedY: { min: 35, max: 80 },
+          speedX: { min: -15, max: 25 },
+          scale: { start: 0.8, end: 0.3 },
+          rotate: { min: 0, max: 360 },
+          frequency: 300,
+          alpha: { start: 0.7, end: 0.2 },
+        })
+        .setDepth(12);
+    } else if (n === 7) {
+      // Folhas de outono caindo suavemente em Gramado
+      this.add
+        .particles(0, 0, "leaf", {
+          x: { min: 650, max: 1050 },
+          y: 340,
+          lifespan: 4500,
+          speedY: { min: 30, max: 65 },
+          speedX: { min: -15, max: 20 },
+          scale: { start: 0.9, end: 0.5 },
+          rotate: { min: 0, max: 360 },
+          frequency: 450,
+          alpha: { start: 0.85, end: 0.2 },
+        })
+        .setDepth(12);
+    } else if (n === 12) {
+      // Ondas do mar com espuma na orla de João Pessoa
+      for (let wx = 200; wx < W; wx += 350) {
+        const foam = this.add.image(wx, 638, "wave_foam").setScale(1.2).setDepth(6).setAlpha(0.7);
+        this.tweens.add({
+          targets: foam,
+          x: wx + 30,
+          alpha: 0.3,
+          yoyo: true,
+          repeat: -1,
+          duration: 1800 + (wx % 400),
+          ease: "Sine.easeInOut",
+        });
+      }
+    } else if (n === 14) {
+      // Partículas de luz celestial e esperança no pôr do sol
+      this.add
+        .particles(0, 0, "spark", {
+          x: { min: 0, max: W },
+          y: { min: 420, max: 640 },
+          lifespan: 3200,
+          speedY: { min: -40, max: -80 },
+          speedX: { min: -10, max: 15 },
+          scale: { start: 1, end: 0 },
+          tint: 0xfde047,
+          blendMode: "ADD",
+          frequency: 200,
+        })
+        .setDepth(12);
+    }
+  }
+
+  // Fogos interativos na Disney
+  launchFirework(x: number, y: number) {
+    const colors = [0xffd27a, 0xf43f5e, 0x38bdf8, 0xa855f7, 0x22c55e];
+    const color = colors[Math.floor(Math.random() * colors.length)]!;
+    this.burst(x, y, color, 30);
+    this.bridge.emit({ type: "sfx", name: "firework" });
+    this.floatingText(x, y - 20, "🎆 Magia! +10 pts", "#fde047");
+    this.score += 10;
+    this.hud();
+  }
+
+  // Conclusão cinematográfica do Pedido de Noivado no Carro (Fase 4)
+  onPhoneComplete() {
+    this.done = true;
+    this.player.setVelocity(0, 0);
+    this.floatingText(1530, 460, "💍 ELA DISSE SIM! MIL VEZES SIM!", "#fde047");
+    this.burst(1530, 520, 0xff8fa3, 40);
+    this.burst(1530, 520, 0xfde047, 40);
+    this.bridge.emit({ type: "sfx", name: "success" });
+
+    this.time.delayedCall(1200, () => {
+      const heart = this.add.image(1530, 500, "heart").setScale(0).setDepth(50);
+      this.tweens.add({ targets: heart, scale: 3.8, y: 400, duration: 1500, ease: "Back.easeOut" });
+      this.cameras.main.zoomTo(1.4, 2000, "Sine.easeInOut");
+    });
+
+    this.time.delayedCall(3800, () => {
+      this.cameras.main.fadeOut(1000, 11, 28, 65);
+      this.time.delayedCall(1100, () => {
+        this.bridge.emit({
+          type: "complete",
+          chapter: 4,
+          hearts: this.hearts,
+          heartsTotal: this.heartsTotal,
+          score: this.score + 500,
+        });
+      });
+    });
   }
 }

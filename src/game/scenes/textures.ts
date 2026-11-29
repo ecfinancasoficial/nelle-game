@@ -370,4 +370,35 @@ export function makeTextures(s: Phaser.Scene) {
     g.generateTexture("cloud", 110, 50);
     g.destroy();
   }
+
+  // Folha de outono para Gramado
+  if (!s.textures.exists("leaf")) {
+    const g = s.make.graphics({ x: 0, y: 0 }, false);
+    g.fillStyle(0xeab308);
+    g.fillEllipse(10, 10, 8, 5);
+    g.fillStyle(0xb45309);
+    g.fillTriangle(14, 8, 14, 12, 18, 10);
+    g.generateTexture("leaf", 20, 20);
+    g.destroy();
+  }
+
+  // Espuma da onda para praia de João Pessoa
+  if (!s.textures.exists("wave_foam")) {
+    const g = s.make.graphics({ x: 0, y: 0 }, false);
+    g.fillStyle(0xffffff, 0.7);
+    g.fillRoundedRect(0, 0, 80, 8, 4);
+    g.fillStyle(0x7dd3fc, 0.5);
+    g.fillRoundedRect(4, 2, 72, 4, 2);
+    g.generateTexture("wave_foam", 80, 8);
+    g.destroy();
+  }
+
+  // Confete festivo
+  if (!s.textures.exists("confetti")) {
+    const g = s.make.graphics({ x: 0, y: 0 }, false);
+    g.fillStyle(0xf43f5e);
+    g.fillRoundedRect(2, 2, 8, 8, 2);
+    g.generateTexture("confetti", 12, 12);
+    g.destroy();
+  }
 }
