@@ -40,9 +40,10 @@ export class StoryScene extends Phaser.Scene {
   isSliding = false;
   slideCooldown = false;
 
-  // Gamefeel: Coyote time & Jump buffering
+  // Gamefeel: Coyote time, Jump buffering & Double Jump
   coyoteTimer = 0;
   jumpBufferTimer = 0;
+  jumpsLeft = 2;
   hudSyncTimer = 0;
 
   talkedMariana = false;
@@ -66,6 +67,7 @@ export class StoryScene extends Phaser.Scene {
     this.familyNPCs = [];
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;
+    this.jumpsLeft = 2;
     this.hudSyncTimer = 0;
   }
 
@@ -258,20 +260,27 @@ export class StoryScene extends Phaser.Scene {
       b.setVisible(false).setDisplaySize(w, h).refreshBody();
     };
 
+    // Chão com pequenas pontes sobre os vãos para garantir 100% de acessibilidade
     block(0, 640, 1200, 80);
+    block(1200, 640, 150, 40); // Ponte suave sobre vão 1
     block(1350, 640, 1100, 80);
+    block(2450, 640, 150, 40); // Ponte suave sobre vão 2
     block(2600, 640, 1200, 80);
 
+    // Escadaria suave de plataformas - todos os saltos têm altura máxima de 80 a 90px e vão horizontal curto (<100px)
     const plats = [
-      [380, 530, 180],
-      [980, 350, 200],
-      [1300, 520, 160],
-      [1650, 460, 200],
-      [1950, 380, 160],
-      [2200, 290, 180],
-      [2500, 520, 160],
-      [2850, 440, 200],
-      [3150, 360, 160],
+      [360, 530, 180],
+      [600, 440, 180],
+      [860, 350, 200], // Rota do Item 1 (x=960, y=300)
+      [1140, 440, 180],
+      [1400, 520, 180],
+      [1660, 430, 180], // Rota do Item 2 (x=1750, y=380)
+      [1920, 340, 180],
+      [2180, 260, 200], // Topo da rota do Item 3 (x=2280, y=210)
+      [2460, 350, 180],
+      [2720, 440, 180],
+      [2980, 350, 200], // Rota do Item 4 (x=3080, y=300)
+      [3260, 460, 180],
     ];
     plats.forEach(([x, y, w]) => block(x!, y!, w!, 26));
 
@@ -698,11 +707,12 @@ export class StoryScene extends Phaser.Scene {
       { id: `c${n}-4`, emoji: "🌟", title: "Conquista", desc: "Mais uma vitória construída juntos" },
     ];
 
+    // Posições perfeitamente alinhadas às plataformas acessíveis
     const spots = [
-      [980, 290],
-      [1650, 400],
-      [2200, 230],
-      [2850, 380],
+      [960, 290],   // Plataforma [860, 350]
+      [1750, 370],  // Plataforma [1660, 430]
+      [2280, 200],  // Plataforma [2180, 260] (topo da fase)
+      [3080, 290],  // Plataforma [2980, 350]
     ];
 
     spots.forEach(([x, y], i) => {
@@ -741,14 +751,14 @@ export class StoryScene extends Phaser.Scene {
     });
 
     const heartSpots = [
-      [480, 480],
-      [760, 390],
-      [1360, 460],
-      [1720, 580],
-      [2040, 330],
-      [2560, 460],
-      [2940, 390],
-      [3350, 580],
+      [450, 470],
+      [690, 380],
+      [1230, 380],
+      [1490, 460],
+      [1750, 580],
+      [2010, 280],
+      [2550, 290],
+      [3350, 400],
     ];
     this.heartsTotal = heartSpots.length;
 
@@ -876,9 +886,10 @@ export class StoryScene extends Phaser.Scene {
 
     const ground = body.blocked.down;
 
-    // Coyote time & Jump buffer
+    // Coyote time, Jump buffer & Double Jump
     if (ground) {
       this.coyoteTimer = 130;
+      this.jumpsLeft = 2;
     } else if (this.coyoteTimer > 0) {
       this.coyoteTimer -= delta;
     }
@@ -889,15 +900,25 @@ export class StoryScene extends Phaser.Scene {
       this.jumpBufferTimer -= delta;
     }
 
-    const canJump = ground || this.coyoteTimer > 0;
+    const canGroundJump = ground || this.coyoteTimer > 0;
     const wantsJump = this.jumpBufferTimer > 0;
 
-    if (wantsJump && canJump) {
+    if (wantsJump && canGroundJump) {
       p.setVelocityY(-JUMP);
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
+      this.jumpsLeft = 1;
       this.bridge.emit({ type: "sfx", name: "jump" });
       p.setScale(0.9, 1.1);
+    } else if (wantsJump && !ground && this.coyoteTimer <= 0 && this.jumpsLeft > 0) {
+      // Salto Duplo com efeito de nuvem/faíscas sob os pés
+      p.setVelocityY(-JUMP * 0.95);
+      this.jumpsLeft = 0;
+      this.jumpBufferTimer = 0;
+      this.burst(p.x, p.y + 35, 0xffffff, 8);
+      this.floatingText(p.x, p.y - 25, "✨ Salto Duplo!", "#fde68a");
+      this.bridge.emit({ type: "sfx", name: "jump" });
+      p.setScale(0.85, 1.15);
     }
 
     if (!jump && body.velocity.y < -200) {
