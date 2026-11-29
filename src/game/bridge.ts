@@ -1,8 +1,25 @@
 export type Line = { who: string; text: string };
 
+export type CollectItem = {
+  id: string;
+  emoji: string;
+  title: string;
+  desc: string;
+};
+
 export type GameEvent =
-  | { type: "hud"; collected: number; total: number; hearts: number; heartsTotal: number; score: number; objective?: string }
-  | { type: "collect"; id: string }
+  | {
+      type: "hud";
+      collected: number;
+      total: number;
+      hearts: number;
+      heartsTotal: number;
+      score: number;
+      objective?: string;
+      targetX?: number;
+      playerX?: number;
+    }
+  | { type: "collect"; item: CollectItem }
   | { type: "dialog"; id: string; lines: Line[] }
   | { type: "sfx"; name: "jump" | "collect" | "heart" | "success" | "land" | "snap" | "firework" | "rock" | "chime" }
   | { type: "complete"; chapter?: number; hearts: number; heartsTotal: number; score: number };

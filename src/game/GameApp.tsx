@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { audio } from "./audio";
-import type { Bridge, GameEvent, Line } from "./bridge";
-import { albumMemories, chapters, endingMessage, medals, names } from "./content";
+import type { Bridge, GameEvent, Line, CollectItem } from "./bridge";
+import { albumMemories, chapters, endingMessage, medals, names, type Memory } from "./content";
 import { addUnique, defaultSave, loadSave, writeSave, type Save } from "./save";
 import { PhaserStage } from "./PhaserStage";
 
@@ -11,11 +11,23 @@ export function GameApp() {
   const [save, setSave] = useState<Save>(defaultSave);
   const [screen, setScreen] = useState<Screen>("title");
   const [currentChapter, setCurrentChapter] = useState(1);
-  const [hud, setHud] = useState({ collected: 0, total: 4, hearts: 0, heartsTotal: 8, score: 0 });
+  const [hud, setHud] = useState({
+    collected: 0,
+    total: 4,
+    hearts: 0,
+    heartsTotal: 8,
+    score: 0,
+    objective: "",
+    targetX: 0,
+    playerX: 0,
+  });
   const [dialog, setDialog] = useState<{ id: string; lines: Line[]; i: number } | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ emoji: string; title: string; desc: string } | null>(null);
+  const [selectedMemory, setSelectedMemory] = useState<Memory | null>(null);
   const [result, setResult] = useState<{ chapter: number; score: number; newMedals: string[]; memoryTitle?: string } | null>(null);
   const [paused, setPaused] = useState(false);
+
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const gameRef = useRef<{
     events: { emit: (n: string, ...a: unknown[]) => void };
@@ -50,10 +62,24 @@ export function GameApp() {
         hearts: e.hearts,
         heartsTotal: e.heartsTotal,
         score: e.score,
+        objective: e.objective || "",
+        targetX: e.targetX || 0,
+        playerX: e.playerX || 0,
       });
     }
+
     if (e.type === "sfx") audio.sfx(e.name);
     if (e.type === "dialog") setDialog({ id: e.id, lines: e.lines, i: 0 });
+
+    // UX: Notificação clara ao coletar cada item
+    if (e.type === "collect") {
+      const item: CollectItem = e.item;
+      update((s) => ({ ...s, memories: addUnique(s.memories, item.id) }));
+      setToast({ emoji: item.emoji, title: item.title, desc: item.desc });
+
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(() => setToast(null), 3600);
+    }
 
     if (e.type === "complete") {
       const chNum = e.chapter || currentChapter;
@@ -116,11 +142,11 @@ export function GameApp() {
 
   const startChapterMusic = (chapNum: number) => {
     if (chapNum === 5) {
-      audio.startMusic("rock"); // Casamento na Igreja: Rock instrumental emocionante de celebração
+      audio.startMusic("rock");
     } else if (chapNum === 3 || chapNum === 10 || chapNum === 13) {
-      audio.startMusic("playful"); // Parque aquático, Disney, Rotina com filhos
+      audio.startMusic("playful");
     } else if (chapNum === 12) {
-      audio.startMusic("sacred"); // João Pessoa e missa católica
+      audio.startMusic("sacred");
     } else {
       audio.startMusic("romantic");
     }
@@ -136,6 +162,7 @@ export function GameApp() {
     }
     setPaused(false);
     setDialog(null);
+    setToast(null);
     setScreen("play");
   };
 
@@ -146,41 +173,69 @@ export function GameApp() {
       <div className="fixed inset-0 bg-night select-none overflow-hidden">
         <PhaserStage chapter={currentChapter} bridge={bridge} onGame={(g) => (gameRef.current = g)} />
 
-        {/* HUD superior */}
+        {/* HUD superior com indicador de fase e waypoint de objetivo */}
         <div className="absolute top-0 inset-x-0 flex items-start justify-between p-3 md:p-5 pointer-events-none z-30">
-          <div className="glass rounded-2xl px-4 py-2 text-sm md:text-base max-w-sm">
-            <div className="font-display text-gold">
-              Fase {activeChapData.n} · {activeChapData.title}
+          <div className="glass rounded-2xl px-4 py-2.5 text-sm md:text-base max-w-md shadow-xl border border-gold/30">
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-display text-gold font-bold">
+                Fase {activeChapData.n} · {activeChapData.title}
+              </span>
+              <span className="text-xs text-muted-foreground">{activeChapData.place}</span>
             </div>
-            <div className="text-xs text-muted-foreground">{activeChapData.place}</div>
-            <div className="mt-1 text-xs">
-              Lembranças: {hud.collected}/{hud.total} · 💛 {hud.hearts}/{hud.heartsTotal}
+
+            <div className="mt-1 flex items-center justify-between text-xs text-foreground/90">
+              <span>Lembranças: {hud.collected}/{hud.total}</span>
+              <span className="text-gold">💛 {hud.hearts}/{hud.heartsTotal}</span>
             </div>
+
+            {/* Waypoint / Guia de Objetivo em tempo real */}
+            {hud.objective && (
+              <div className="mt-1.5 pt-1 border-t border-white/10 flex items-center justify-between text-xs text-gold font-semibold">
+                <span>🎯 {hud.objective}</span>
+                {hud.targetX > 0 && hud.playerX > 0 && Math.abs(hud.targetX - hud.playerX) > 180 && (
+                  <span className="bg-gold/20 px-2 py-0.5 rounded-full text-amber-200 animate-pulse text-[11px]">
+                    {hud.targetX > hud.playerX
+                      ? `→ ${Math.round((hud.targetX - hud.playerX) / 10)}m`
+                      : `← ${Math.round((hud.playerX - hud.targetX) / 10)}m`}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2 pointer-events-auto">
-            <div className="glass rounded-2xl px-4 py-2 font-display text-gold">{hud.score} pts</div>
-            <button onClick={() => setPaused(true)} className="glass rounded-2xl px-4 py-2 hover:scale-105 active:scale-95 transition" aria-label="Pausar">
+            <div className="glass rounded-2xl px-4 py-2 font-display text-gold font-bold shadow-lg border border-gold/30">
+              {hud.score} pts
+            </div>
+            <button
+              onClick={() => setPaused(true)}
+              className="glass rounded-2xl px-4 py-2 hover:scale-105 active:scale-95 transition shadow-lg border border-gold/30"
+              aria-label="Pausar"
+            >
               ❚❚
             </button>
           </div>
         </div>
 
-        {/* Notificação toast */}
+        {/* Notificação Toast animada ao coletar item */}
         {toast && (
-          <div className="absolute top-24 left-1/2 -translate-x-1/2 glass rounded-full px-6 py-3 font-display text-gold animate-in fade-in zoom-in z-30">
-            {toast}
+          <div className="absolute top-24 left-1/2 -translate-x-1/2 glass rounded-2xl px-5 py-3 font-display animate-in fade-in zoom-in slide-in-from-top-3 z-40 max-w-sm w-[90%] text-center border-2 border-gold/60 shadow-2xl backdrop-blur-md">
+            <div className="flex items-center justify-center gap-2">
+              <span className="text-2xl">{toast.emoji}</span>
+              <span className="font-bold text-base text-gold">{toast.title}</span>
+            </div>
+            <p className="mt-1 text-xs text-foreground/90 leading-relaxed font-sans">{toast.desc}</p>
           </div>
         )}
 
-        {/* Controles para Celular */}
+        {/* Controles para Celular / Tablet */}
         <TouchControls bridge={bridge} />
 
         {/* Caixa de Diálogo */}
         {dialog && (
           <button
             onClick={advance}
-            className="absolute bottom-28 md:bottom-8 left-1/2 -translate-x-1/2 w-[94%] max-w-3xl glass rounded-3xl p-5 md:p-6 text-left animate-in slide-in-from-bottom-4 shadow-2xl z-40 border border-gold/30 hover:border-gold/60 transition"
+            className="absolute bottom-28 md:bottom-8 left-1/2 -translate-x-1/2 w-[94%] max-w-3xl glass rounded-3xl p-5 md:p-6 text-left animate-in slide-in-from-bottom-4 shadow-2xl z-40 border border-gold/40 hover:border-gold/70 transition"
           >
             <div className="flex items-center justify-between">
               <span className="font-display text-gold text-lg md:text-xl font-bold">{dialog.lines[dialog.i]!.who}</span>
@@ -189,7 +244,7 @@ export function GameApp() {
               </span>
             </div>
             <p className="mt-2 text-base md:text-lg leading-relaxed text-foreground">{dialog.lines[dialog.i]!.text}</p>
-            <div className="mt-3 text-right text-xs text-gold/80 flex items-center justify-end gap-1">
+            <div className="mt-3 text-right text-xs text-gold/90 flex items-center justify-end gap-1 font-semibold">
               <span>Toque ou pressione Enter para continuar</span> ▸
             </div>
           </button>
@@ -310,7 +365,7 @@ export function GameApp() {
                       <div className="text-xs text-gold/90">{c.place}</div>
                       <div className="text-xs text-muted-foreground mt-0.5">{c.subtitle}</div>
                     </div>
-                    <div className="text-sm">{open ? "▶ Jogar" : "🔒"}</div>
+                    <div className="text-sm font-semibold">{open ? "▶ Jogar" : "🔒"}</div>
                   </button>
                 );
               })}
@@ -321,21 +376,28 @@ export function GameApp() {
         {screen === "gallery" && (
           <Panel title="Nosso Álbum de Memórias" back={() => setScreen("title")}>
             <p className="text-xs md:text-sm text-muted-foreground mb-4">
-              Cada fase concluída desbloqueia uma lembrança afetiva da história de Eduardo, Danelle e dos filhos.
+              Clique em qualquer lembrança desbloqueada para ler todos os detalhes com carinho.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
               {albumMemories.map((m) => {
                 const got = save.memories.includes(m.id) || m.chapter < save.unlocked;
                 return (
-                  <div key={m.id} className={`glass rounded-2xl p-4 text-left border ${got ? "border-gold/40" : "opacity-40 border-transparent"}`}>
+                  <button
+                    key={m.id}
+                    disabled={!got}
+                    onClick={() => got && setSelectedMemory(m)}
+                    className={`glass rounded-2xl p-4 text-left border transition ${
+                      got ? "border-gold/40 hover:border-gold hover:scale-[1.02] cursor-pointer" : "opacity-40 border-transparent cursor-not-allowed"
+                    }`}
+                  >
                     <div className="flex items-center justify-between">
                       <span className="text-3xl">{got ? m.emoji : "❔"}</span>
-                      {m.year && <span className="text-xs px-2 py-0.5 rounded-full bg-gold/20 text-gold">{m.year}</span>}
+                      {m.year && <span className="text-xs px-2 py-0.5 rounded-full bg-gold/20 text-gold font-bold">{m.year}</span>}
                     </div>
                     <div className="font-display font-bold mt-2 text-foreground">{got ? m.title : "Lembrança Bloqueada"}</div>
                     <div className="text-xs text-gold">{got ? m.subtitle : "Conclua a fase"}</div>
-                    {got && <p className="text-xs text-muted-foreground mt-2 leading-relaxed">{m.text}</p>}
-                  </div>
+                    {got && <p className="text-xs text-muted-foreground mt-2 leading-relaxed line-clamp-2">{m.text}</p>}
+                  </button>
                 );
               })}
             </div>
@@ -345,7 +407,12 @@ export function GameApp() {
               {Object.entries(medals).map(([id, m]) => {
                 const hasMedal = save.medals.includes(id);
                 return (
-                  <div key={id} className={`glass rounded-xl p-3 text-left flex gap-3 items-center border ${hasMedal ? "border-gold/40" : "opacity-40 border-transparent"}`}>
+                  <div
+                    key={id}
+                    className={`glass rounded-xl p-3 text-left flex gap-3 items-center border ${
+                      hasMedal ? "border-gold/40" : "opacity-40 border-transparent"
+                    }`}
+                  >
                     <span className="text-2xl">{hasMedal ? "🏅" : "🔒"}</span>
                     <div>
                       <div className="font-display text-sm font-semibold">{m.title}</div>
@@ -356,6 +423,30 @@ export function GameApp() {
               })}
             </div>
           </Panel>
+        )}
+
+        {/* Modal de Leitura Detalhada da Lembrança */}
+        {selectedMemory && (
+          <div className="fixed inset-0 bg-night/85 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-in fade-in">
+            <div className="glass max-w-md w-full rounded-3xl p-6 text-center border-2 border-gold shadow-2xl animate-in zoom-in-95">
+              <div className="text-5xl mb-2">{selectedMemory.emoji}</div>
+              {selectedMemory.year && (
+                <span className="text-xs px-3 py-1 rounded-full bg-gold/20 text-gold font-bold uppercase tracking-wider">
+                  {selectedMemory.year}
+                </span>
+              )}
+              <h3 className="font-display text-2xl font-bold text-foreground mt-3">{selectedMemory.title}</h3>
+              <p className="text-xs text-gold font-semibold">{selectedMemory.subtitle}</p>
+              <p className="mt-4 text-sm md:text-base leading-relaxed text-foreground/90 font-sans">
+                {selectedMemory.text}
+              </p>
+              <div className="mt-6">
+                <MenuBtn primary onClick={() => setSelectedMemory(null)}>
+                  Fechar Lembrança
+                </MenuBtn>
+              </div>
+            </div>
+          </div>
         )}
 
         {screen === "settings" && (

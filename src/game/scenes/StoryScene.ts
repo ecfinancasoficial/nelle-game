@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { Bridge } from "../bridge";
-import { chapters, chapterDialogsData, medals, type Chapter } from "../content";
+import { chapters, chapterDialogsData, chapterCollectibles, type Chapter, type CollectibleItem } from "../content";
 import { makeTextures } from "./textures";
 
 const W = 3800;
@@ -28,7 +28,6 @@ export class StoryScene extends Phaser.Scene {
   score = 0;
 
   prompt!: Phaser.GameObjects.Text;
-  objectiveText!: Phaser.GameObjects.Text;
 
   jumpPrev = false;
   actPrev = false;
@@ -36,6 +35,11 @@ export class StoryScene extends Phaser.Scene {
   done = false;
   actQ = false;
   jumpQ = false;
+
+  // UX gamefeel: Coyote time & Jump buffering
+  coyoteTimer = 0;
+  jumpBufferTimer = 0;
+  hudSyncTimer = 0;
 
   talkedMariana = false;
   currentDialogId = "";
@@ -54,6 +58,9 @@ export class StoryScene extends Phaser.Scene {
     this.done = false;
     this.talkedMariana = false;
     this.familyNPCs = [];
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
+    this.hudSyncTimer = 0;
   }
 
   create() {
@@ -69,20 +76,30 @@ export class StoryScene extends Phaser.Scene {
     this.spawnCharacters(solids);
     this.spawnCollectibles();
 
-    // Prompt de interação
+    // Prompt de interação com efeito de pulso
     this.prompt = this.add
       .text(0, 0, "E / ✋ Interagir", {
         fontFamily: "Nunito, sans-serif",
         fontSize: "18px",
+        fontStyle: "bold",
         color: "#fff6dc",
         backgroundColor: "#0b1f4dcc",
-        padding: { x: 12, y: 7 },
+        padding: { x: 14, y: 8 },
       })
       .setOrigin(0.5)
       .setDepth(100)
       .setVisible(false);
 
-    // Câmera
+    this.tweens.add({
+      targets: this.prompt,
+      scale: 1.05,
+      yoyo: true,
+      repeat: -1,
+      duration: 600,
+      ease: "Sine.easeInOut",
+    });
+
+    // Câmera com seguimento suave
     this.cameras.main.setBounds(0, 0, W, H).startFollow(this.player, true, 0.08, 0.08, 0, 80);
     this.cameras.main.fadeIn(1000, 10, 25, 60);
 
@@ -110,7 +127,25 @@ export class StoryScene extends Phaser.Scene {
     this.events.once("shutdown", () => this.game.events.off("dialogClosed", this.onDialogClosed, this));
   }
 
+  getCurrentObjective(): { objective: string; targetX: number } {
+    const n = this.chapterNumber;
+    let targetX = this.danelle ? this.danelle.x : 3200;
+    let objective = this.chapterData.objective;
+
+    if ((n === 1 || n === 2) && !this.talkedMariana && this.mariana) {
+      objective = "Encontre a prima Mariana";
+      targetX = this.mariana.x;
+    } else if (this.collectedItems < this.totalItems) {
+      objective = `Colete as lembranças da fase (${this.collectedItems}/${this.totalItems})`;
+    } else if (this.danelle) {
+      objective = "Vá ao encontro de Danelle!";
+      targetX = this.danelle.x;
+    }
+    return { objective, targetX };
+  }
+
   hud() {
+    const { objective, targetX } = this.getCurrentObjective();
     this.bridge.emit({
       type: "hud",
       collected: this.collectedItems,
@@ -118,6 +153,32 @@ export class StoryScene extends Phaser.Scene {
       hearts: this.hearts,
       heartsTotal: this.heartsTotal,
       score: this.score,
+      objective,
+      targetX,
+      playerX: this.player ? this.player.x : 0,
+    });
+  }
+
+  floatingText(x: number, y: number, text: string, color = "#ffdf79") {
+    const t = this.add
+      .text(x, y, text, {
+        fontFamily: "Nunito, sans-serif",
+        fontSize: "17px",
+        fontStyle: "bold",
+        color,
+        stroke: "#0b1f4d",
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(150);
+
+    this.tweens.add({
+      targets: t,
+      y: y - 55,
+      alpha: 0,
+      duration: 1300,
+      ease: "Cubic.easeOut",
+      onComplete: () => t.destroy(),
     });
   }
 
@@ -149,23 +210,20 @@ export class StoryScene extends Phaser.Scene {
       this.tweens.add({ targets: this.mariana, scaleY: 1.04, yoyo: true, repeat: -1, duration: 800, ease: "Sine.easeInOut" });
     }
 
-    // Bebês / Filhos de acordo com a fase
+    // Filhos de acordo com a fase
     if (n === 9) {
-      // Gêmeos recém-nascidos no berço (2013)
       const davi = this.physics.add.sprite(3100, 570, "davi_baby").setDepth(21);
       const miguel = this.physics.add.sprite(3160, 570, "miguel_baby").setDepth(21);
       this.physics.add.collider(davi, solids);
       this.physics.add.collider(miguel, solids);
       this.familyNPCs.push(davi, miguel);
     } else if (n === 10) {
-      // Davi e Miguel com 6 anos na Disney (acompanhando Eduardo e Danelle)
       const davi = this.physics.add.sprite(3000, 560, "davi_6").setDepth(20);
       const miguel = this.physics.add.sprite(3120, 560, "miguel_6").setDepth(20);
       this.physics.add.collider(davi, solids);
       this.physics.add.collider(miguel, solids);
       this.familyNPCs.push(davi, miguel);
     } else if (n === 11) {
-      // Daniel recém-nascido (2020) + gêmeos
       const davi = this.physics.add.sprite(2900, 560, "davi_6").setDepth(20);
       const miguel = this.physics.add.sprite(3000, 560, "miguel_6").setDepth(20);
       const daniel = this.physics.add.sprite(3150, 570, "daniel_baby").setDepth(21);
@@ -174,7 +232,6 @@ export class StoryScene extends Phaser.Scene {
       this.physics.add.collider(daniel, solids);
       this.familyNPCs.push(davi, miguel, daniel);
     } else if (n >= 12) {
-      // Toda a família junta: Davi e Miguel (13 anos) e Daniel (6 anos)
       const davi = this.physics.add.sprite(2850, 560, "davi_13").setDepth(20);
       const miguel = this.physics.add.sprite(2960, 560, "miguel_13").setDepth(20);
       const daniel = this.physics.add.sprite(3080, 560, "daniel_6").setDepth(20);
@@ -195,12 +252,10 @@ export class StoryScene extends Phaser.Scene {
       b.setVisible(false).setDisplaySize(w, h).refreshBody();
     };
 
-    // Chão com pequenas variações para exploração
     block(0, 640, 1200, 80);
     block(1350, 640, 1100, 80);
     block(2600, 640, 1200, 80);
 
-    // Plataformas elevadas
     const plats = [
       [380, 530, 180],
       [680, 440, 160],
@@ -215,28 +270,21 @@ export class StoryScene extends Phaser.Scene {
     ];
     plats.forEach(([x, y, w]) => block(x!, y!, w!, 26));
 
-    // Elementos cenográficos especiais por fase
     if (n === 3) {
-      // Toboágua divertido no parque aquático
       this.buildWaterSlide();
     } else if (n === 4) {
-      // Carro aconchegante ao luar
       this.buildCarScene();
     } else if (n === 5) {
-      // Igreja com altar e cruz
       this.buildChurchAltar();
     } else if (n === 8) {
-      // Casa em construção com tijolos
       this.buildHouseBuilding();
     } else if (n === 10) {
-      // Castelo mágico iluminado
       this.buildMagicCastle();
     }
   }
 
   buildWaterSlide() {
     const g = this.add.graphics().setDepth(4);
-    // Estrutura do toboágua azul e amarelo
     g.lineStyle(16, 0x0284c7);
     g.beginPath();
     g.moveTo(700, 250);
@@ -255,7 +303,6 @@ export class StoryScene extends Phaser.Scene {
   }
 
   buildCarScene() {
-    // Carro estilizado onde Eduardo está
     const g = this.add.graphics().setDepth(6);
     g.fillStyle(0x1e293b);
     g.fillRoundedRect(1400, 560, 260, 80, 12);
@@ -264,7 +311,6 @@ export class StoryScene extends Phaser.Scene {
     g.fillStyle(0x38bdf8, 0.7);
     g.fillRect(1460, 520, 60, 40);
     g.fillRect(1540, 520, 60, 40);
-    // Rodas
     g.fillStyle(0x0f172a);
     g.fillCircle(1460, 640, 24);
     g.fillCircle(1620, 640, 24);
@@ -275,45 +321,45 @@ export class StoryScene extends Phaser.Scene {
 
   buildChurchAltar() {
     const g = this.add.graphics().setDepth(6);
-    // Altar da igreja católica
     g.fillStyle(0xffffff);
     g.fillRoundedRect(3100, 560, 220, 80, 6);
     g.fillStyle(0xfde047);
     g.fillRect(3110, 570, 200, 6);
-    // Cruz no altar
     this.add.image(3210, 510, "cross").setScale(1.4).setDepth(7);
   }
 
   buildHouseBuilding() {
     const g = this.add.graphics().setDepth(4);
-    // Paredes de tijolo da casa sendo erguida
     g.fillStyle(0xb45309);
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < 8; c++) {
         g.fillRect(2800 + c * 38, 480 + r * 22, 34, 18);
       }
     }
-    // Telhado de madeira
     g.fillStyle(0x78350f);
     g.fillTriangle(2780, 480, 2950, 400, 3120, 480);
   }
 
   buildMagicCastle() {
     const g = this.add.graphics().setDepth(3);
-    // Silhueta do Castelo com torres e iluminação mágica
     g.fillStyle(0x3b82f6, 0.7);
     g.fillRect(2900, 280, 240, 360);
     g.fillTriangle(2880, 280, 2940, 180, 3000, 280);
     g.fillTriangle(3040, 280, 3100, 180, 3160, 280);
     g.fillTriangle(2960, 220, 3020, 120, 3080, 220);
-    // Janelas douradas encantadas
     g.fillStyle(0xfde047, 0.85);
     g.fillRoundedRect(2980, 330, 80, 120, 40);
   }
 
   spawnCollectibles() {
     const n = this.chapterNumber;
-    // Posições estratégicas para as 4 lembranças do capítulo
+    const items: CollectibleItem[] = chapterCollectibles[n] || [
+      { id: `c${n}-1`, emoji: "✨", title: "Lembrança Especial", desc: "Um momento marcante desta fase" },
+      { id: `c${n}-2`, emoji: "💛", title: "Gesto de Amor", desc: "O companheirismo vivido a dois" },
+      { id: `c${n}-3`, emoji: "🕊️", title: "Esperança", desc: "A certeza de um futuro abençoado" },
+      { id: `c${n}-4`, emoji: "🌟", title: "Conquista", desc: "Mais uma vitória construída juntos" },
+    ];
+
     const spots = [
       [980, 290],
       [1650, 400],
@@ -321,41 +367,13 @@ export class StoryScene extends Phaser.Scene {
       [2850, 380],
     ];
 
-    const emojis =
-      n === 1
-        ? ["🎉", "🎵", "💬", "✨"]
-        : n === 2
-        ? ["💌", "🕯️", "🌹", "💋"]
-        : n === 3
-        ? ["🛟", "☀️", "🏊", "🌊"]
-        : n === 4
-        ? ["📱", "🚗", "🌟", "💍"]
-        : n === 5
-        ? ["⛪", "💐", "🔔", "🕊️"]
-        : n === 6
-        ? ["🏡", "🍲", "🪑", "💛"]
-        : n === 7
-        ? ["🌲", "🏖️", "🐠", "✈️"]
-        : n === 8
-        ? ["🧱", "🔨", "🏠", "🗝️"]
-        : n === 9
-        ? ["🍼", "🧸", "👶", "👶"]
-        : n === 10
-        ? ["🏰", "🎈", "📸", "🎆"]
-        : n === 11
-        ? ["🍼", "💛", "👶", "👣"]
-        : n === 12
-        ? ["🌴", "⛪", "🌊", "🙏"]
-        : n === 13
-        ? ["🎠", "🥪", "🐾", "☀️"]
-        : ["🤍", "🤝", "🕊️", "✨"];
-
     spots.forEach(([x, y], i) => {
+      const item = items[i] || items[0]!;
       const glow = this.add.image(x!, y!, "orb").setBlendMode(Phaser.BlendModes.ADD).setDepth(15);
-      const em = this.add.text(x!, y!, emojis[i] || "💛", { fontSize: "32px" }).setOrigin(0.5).setDepth(16);
+      const em = this.add.text(x!, y!, item.emoji, { fontSize: "32px" }).setOrigin(0.5).setDepth(16);
       const z = this.physics.add.image(x!, y!, "spark").setVisible(false);
       (z.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
-      z.setCircle(6).setScale(4);
+      z.setCircle(8).setScale(4);
 
       this.tweens.add({ targets: [glow, em], y: y! - 12, yoyo: true, repeat: -1, duration: 1200, ease: "Sine.easeInOut" });
       this.tweens.add({ targets: glow, scale: 1.3, alpha: 0.7, yoyo: true, repeat: -1, duration: 800 });
@@ -373,9 +391,14 @@ export class StoryScene extends Phaser.Scene {
             em.destroy();
           },
         });
+
         this.collectedItems++;
         this.score += 100;
+
+        // Feedback sonoro e visual imediato no jogo
+        this.floatingText(x!, y! - 20, `+100  ${item.emoji} ${item.title}`, "#ffdf79");
         this.bridge.emit({ type: "sfx", name: "collect" });
+        this.bridge.emit({ type: "collect", item });
         this.hud();
       });
     });
@@ -403,6 +426,7 @@ export class StoryScene extends Phaser.Scene {
         this.hearts++;
         this.score += 25;
         this.burst(x!, y!, 0xffc94a, 10);
+        this.floatingText(x!, y! - 15, "+25 💛", "#ffea79");
         this.bridge.emit({ type: "sfx", name: "heart" });
         this.hud();
       });
@@ -412,11 +436,11 @@ export class StoryScene extends Phaser.Scene {
   onDialogClosed(id: string) {
     if (id === "mid") {
       this.talkedMariana = true;
+      this.hud();
       return;
     }
     if (id !== "final") return;
 
-    // Fim da fase com animação cinematográfica
     this.done = true;
     this.player.setVelocity(0, 0);
 
@@ -427,7 +451,6 @@ export class StoryScene extends Phaser.Scene {
       const sfxName = this.chapterNumber === 5 ? "rock" : this.chapterNumber === 10 ? "firework" : "success";
       this.bridge.emit({ type: "sfx", name: sfxName });
 
-      // Efeitos de partículas / corações / fogos
       const px = this.danelle ? this.danelle.x - 24 : this.player.x;
       const py = this.danelle ? this.danelle.y - 60 : this.player.y - 60;
 
@@ -454,30 +477,33 @@ export class StoryScene extends Phaser.Scene {
     });
   }
 
-  override update() {
+  override update(_time: number, delta: number) {
     const p = this.player;
     const body = p.body as Phaser.Physics.Arcade.Body;
 
-    // Queda para fora do cenário
     if (p.y > H + 60) {
       p.setPosition(Math.max(120, p.x - 280), 400);
       p.setVelocity(0, 0);
       this.cameras.main.flash(300, 255, 220, 150);
     }
 
-    // Checagem de proximidade com Mariana (Fases 1 e 2)
-    const nearMariana = this.mariana && Math.abs(p.x - this.mariana.x) < 100 && !this.talkedMariana;
-
-    // Checagem de proximidade com Danelle / Ponto de destino da fase
+    const nearMariana = this.mariana && Math.abs(p.x - this.mariana.x) < 110 && !this.talkedMariana;
     const targetNPC = this.danelle || this.player;
-    const nearTarget = (this.danelle ? Math.abs(p.x - this.danelle.x) < 110 : p.x > 2600) && !this.done;
+    const nearTarget = (this.danelle ? Math.abs(p.x - this.danelle.x) < 120 : p.x > 2600) && !this.done;
 
     if (nearMariana) {
-      this.prompt.setVisible(true).setPosition(this.mariana!.x, this.mariana!.y - 70).setText("E / ✋ Falar com Mariana");
+      this.prompt.setVisible(true).setPosition(this.mariana!.x, this.mariana!.y - 75).setText("E / ✋ Falar com Mariana");
     } else if (nearTarget) {
-      this.prompt.setVisible(true).setPosition(targetNPC.x, targetNPC.y - 70).setText("E / ✋ Conversar");
+      this.prompt.setVisible(true).setPosition(targetNPC.x, targetNPC.y - 75).setText("E / ✋ Conversar");
     } else {
       this.prompt.setVisible(false);
+    }
+
+    // Sincronizar HUD a cada 400ms para rastreamento de waypoint
+    this.hudSyncTimer += delta;
+    if (this.hudSyncTimer > 400) {
+      this.hudSyncTimer = 0;
+      this.hud();
     }
 
     if (this.done || this.bridge.blocked()) {
@@ -488,7 +514,6 @@ export class StoryScene extends Phaser.Scene {
       return;
     }
 
-    // Movimentação do jogador
     const i = this.bridge.input;
     const k = this.keys;
     const left = i.left || k.LEFT.isDown || k.A.isDown;
@@ -506,11 +531,31 @@ export class StoryScene extends Phaser.Scene {
     else if (right) p.setFlipX(false);
 
     const ground = body.blocked.down;
-    if (((jump && !this.jumpPrev) || jumpQ) && ground) {
+
+    // Coyote time & Jump buffer
+    if (ground) {
+      this.coyoteTimer = 130;
+    } else if (this.coyoteTimer > 0) {
+      this.coyoteTimer -= delta;
+    }
+
+    if ((jump && !this.jumpPrev) || jumpQ) {
+      this.jumpBufferTimer = 150;
+    } else if (this.jumpBufferTimer > 0) {
+      this.jumpBufferTimer -= delta;
+    }
+
+    const canJump = ground || this.coyoteTimer > 0;
+    const wantsJump = this.jumpBufferTimer > 0;
+
+    if (wantsJump && canJump) {
       p.setVelocityY(-JUMP);
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
       this.bridge.emit({ type: "sfx", name: "jump" });
       p.setScale(0.9, 1.1);
     }
+
     if (!jump && body.velocity.y < -200) {
       p.setVelocityY(body.velocity.y * 0.85);
     }
@@ -520,12 +565,10 @@ export class StoryScene extends Phaser.Scene {
     }
     this.wasAir = !ground;
 
-    // Animação procedural ao andar
     p.scaleX += ((p.flipX ? 1 : 1) - p.scaleX) * 0.2;
     p.scaleY += (1 - p.scaleY) * 0.2;
     p.setAngle(ground && (left || right) ? Math.sin(this.time.now / 70) * 5 : 0);
 
-    // Interações
     if ((act && !this.actPrev) || actQ) {
       const dialogs = chapterDialogsData[this.chapterNumber];
       if (nearMariana && dialogs?.mid) {
@@ -561,10 +604,8 @@ export class StoryScene extends Phaser.Scene {
     const sky = this.add.graphics().setScrollFactor(0);
 
     if (bgType === "church") {
-      // Igreja: Dourado divino e azul nobre
       sky.fillGradientStyle(0x1e1b4b, 0x1e1b4b, 0xd97706, 0xfde68a, 1);
       sky.fillRect(0, 0, 1280, H);
-      // Vitrais da igreja ao fundo
       for (let i = 100; i < 1280; i += 280) {
         const win = this.add.graphics().setScrollFactor(0.04);
         win.fillStyle(0xd97706, 0.4);
@@ -573,26 +614,20 @@ export class StoryScene extends Phaser.Scene {
         win.fillRoundedRect(i + 15, 95, 70, 150, 35);
       }
     } else if (bgType === "waterpark") {
-      // Parque Aquático: Céu azul vibrante e sol tropical
       sky.fillGradientStyle(0x0284c7, 0x38bdf8, 0x7dd3fc, 0xbae6fd, 1);
       sky.fillRect(0, 0, 1280, H);
-      // Sol brilhante
       this.add.circle(1050, 120, 60, 0xfef08a).setScrollFactor(0.02);
     } else if (bgType === "disney") {
-      // Disney: Noite mágica com estrelas e castelo
       sky.fillGradientStyle(0x0f172a, 0x1e1b4b, 0x312e81, 0x4338ca, 1);
       sky.fillRect(0, 0, 1280, H);
       for (let i = 0; i < 80; i++) {
         this.add.circle(Math.random() * 1280, Math.random() * 320, Math.random() * 2 + 0.5, 0xffffff, Math.random() * 0.8 + 0.3).setScrollFactor(0);
       }
     } else if (bgType === "jp" || bgType === "trips") {
-      // Praia / João Pessoa: Mar azul e coqueiros
       sky.fillGradientStyle(0x0369a1, 0x0ea5e9, 0xf59e0b, 0xfde68a, 1);
       sky.fillRect(0, 0, 1280, H);
-      // Pôr do sol na praia
       this.add.circle(850, 420, 70, 0xfef08a).setScrollFactor(0.03);
     } else {
-      // Festa / Quarto / Futuro: Pôr do sol poético e suave
       sky.fillGradientStyle(0x0b1f4d, 0x1e1b4b, 0xf08a4b, 0xf6c177, 1);
       sky.fillRect(0, 0, 1280, H);
       for (let i = 0; i < 50; i++) {
@@ -600,7 +635,6 @@ export class StoryScene extends Phaser.Scene {
       }
     }
 
-    // Camadas de paralaxe de montanhas / cidade
     const layer = (f: number, col: number, baseY: number, minH: number, maxH: number) => {
       const g = this.add.graphics().setScrollFactor(f);
       const span = 1280 + W * f + 200;

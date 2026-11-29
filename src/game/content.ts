@@ -298,6 +298,100 @@ export const albumMemories: Memory[] = [
   },
 ];
 
+export type CollectibleItem = {
+  id: string;
+  emoji: string;
+  title: string;
+  desc: string;
+};
+
+export const chapterCollectibles: Record<number, CollectibleItem[]> = {
+  1: [
+    { id: "c1-festa-musica", emoji: "🎵", title: "Música Brasileira", desc: "O ritmo animado e acolhedor da festa familiar" },
+    { id: "c1-festa-conversa", emoji: "💬", title: "Conversas e Risadas", desc: "A alegria contagiante dos parentes reunidos" },
+    { id: "c1-festa-olhar", emoji: "✨", title: "Primeiro Olhar", desc: "O momento em que os olhares de Eduardo e Danelle se cruzaram" },
+    { id: "c1-festa-foto", emoji: "🎉", title: "Foto de Família", desc: "A celebração inesquecível onde tudo começou" },
+  ],
+  2: [
+    { id: "c2-quarto-flores", emoji: "🌹", title: "Rosas no Quarto", desc: "Um toque de delicadeza na casa da madrinha" },
+    { id: "c2-quarto-bilhete", emoji: "💌", title: "Bilhete de Carinho", desc: "Palavras doces guardadas na memória dos dois" },
+    { id: "c2-quarto-vela", emoji: "🕯️", title: "Luz Aconchegante", desc: "A atmosfera suave e tranquila do quarto" },
+    { id: "c2-quarto-beijo", emoji: "💋", title: "Doce Expectativa", desc: "O prenúncio do primeiro beijo inesquecível" },
+  ],
+  3: [
+    { id: "c3-parque-boia", emoji: "🛟", title: "Boia Colorida", desc: "Diversão e segurança flutuando na piscina" },
+    { id: "c3-parque-sol", emoji: "☀️", title: "Dia Ensolarado", desc: "O primeiro passeio a dois repleto de luz e risadas" },
+    { id: "c3-parque-toboga", emoji: "🎢", title: "Descida no Toboágua", desc: "Muita coragem e adrenalina na descida aquática" },
+    { id: "c3-parque-piscina", emoji: "🌊", title: "Mergulho a Dois", desc: "Momentos leves que aproximaram ainda mais o casal" },
+  ],
+  4: [
+    { id: "c4-carro-celular", emoji: "📱", title: "Celular com Mensagem", desc: "O coração acelerado ao digitar o pedido" },
+    { id: "c4-carro-noite", emoji: "🚗", title: "Noite no Carro", desc: "O cenário do momento mais decisivo do namoro" },
+    { id: "c4-carro-coragem", emoji: "🌟", title: "A Grande Coragem", desc: "A certeza no peito de pedir a mão de Danelle" },
+    { id: "c4-carro-alianca", emoji: "💍", title: "Promessa de Noivado", desc: "A resposta inesquecível: 'Sim, eu aceito!'" },
+  ],
+  5: [
+    { id: "c5-igreja-templo", emoji: "⛪", title: "Igreja Católica", desc: "O belo altar decorado em Recife para a cerimônia" },
+    { id: "c5-igreja-buque", emoji: "💐", title: "Buquê de Noiva", desc: "Flores brancas nos passos da noiva até o altar" },
+    { id: "c5-igreja-aliancas", emoji: "🔔", title: "Troca de Alianças", desc: "O compromisso sagrado selado diante de Deus e dos parentes" },
+    { id: "c5-igreja-bencao", emoji: "🕊️", title: "Bênção de Matrimônio", desc: "A celebração contagiante ao som de celebração familiar" },
+  ],
+  6: [
+    { id: "c6-bahia-casa", emoji: "🏡", title: "Casinha Alugada", desc: "O início da vida a dois na Bahia" },
+    { id: "c6-bahia-jantar", emoji: "🍲", title: "Jantar a Dois", desc: "Mesa posta com amor e companheirismo diário" },
+    { id: "c6-bahia-aconchego", emoji: "🪑", title: "Pequenas Conquistas", desc: "A felicidade não mora no luxo, mas em quem está ao lado" },
+    { id: "c6-bahia-amor", emoji: "💛", title: "Amor Verdadeiro", desc: "Construindo os laços do casamento a cada dia" },
+  ],
+  7: [
+    { id: "c7-viagem-gramado", emoji: "🌲", title: "Charme de Gramado", desc: "Arquitetura charmosa e friozinho romântico na serra" },
+    { id: "c7-viagem-noronha", emoji: "🏖️", title: "Águas de Noronha", desc: "Paisagens paradisíacas e natureza preservada" },
+    { id: "c7-viagem-maragogi", emoji: "🐠", title: "Piscinas de Maragogi", desc: "Águas cristalinas e corais coloridos a dois" },
+    { id: "c7-viagem-lembrancas", emoji: "✈️", title: "Viagens a Dois", desc: "Momentos inesquecíveis antes da chegada dos filhos" },
+  ],
+  8: [
+    { id: "c8-casa-terreno", emoji: "📍", title: "Nosso Terreno", desc: "A escolha do espaço próprio em Recife" },
+    { id: "c8-casa-tijolos", emoji: "🧱", title: "Tijolo por Tijolo", desc: "O esforço conjunto para erguer cada parede" },
+    { id: "c8-casa-telhado", emoji: "🏠", title: "Teto Próprio", desc: "A realização do sonho da casa própria" },
+    { id: "c8-casa-chave", emoji: "🗝️", title: "Chaves do Nosso Lar", desc: "Um cantinho construído com muito suor e amor" },
+  ],
+  9: [
+    { id: "c9-gemeos-berco", emoji: "🧸", title: "O Quarto dos Bebês", desc: "Preparativos cheios de carinho para a nova vida" },
+    { id: "c9-gemeos-mamadeira", emoji: "🍼", title: "Mamadeiras em Dobro", desc: "A doce e agitada rotina da paternidade" },
+    { id: "c9-gemeos-davi", emoji: "👶", title: "Chegada de Davi", desc: "O primeiro dos gêmeos abençoando o lar em 2013" },
+    { id: "c9-gemeos-miguel", emoji: "👶", title: "Chegada de Miguel", desc: "O amor multiplicado em dobro com os dois irmãos" },
+  ],
+  10: [
+    { id: "c10-disney-castelo", emoji: "🏰", title: "Castelo Mágico", desc: "A visão deslumbrante que encantou os meninos de 6 anos" },
+    { id: "c10-disney-baloes", emoji: "🎈", title: "Balões Coloridos", desc: "Alegria e pura magia nos parques da Disney" },
+    { id: "c10-disney-foto", emoji: "📸", title: "Retrato nos EUA", desc: "A melhor viagem da vida gravada no coração" },
+    { id: "c10-disney-fogos", emoji: "🎆", title: "Fogos de Artifício", desc: "Os quatro abraçados diante das luzes do castelo" },
+  ],
+  11: [
+    { id: "c11-daniel-chegada", emoji: "👶", title: "Nascimento de Daniel", desc: "Em 2020, o pequeno caçulinha veio ao mundo" },
+    { id: "c11-daniel-irmaos", emoji: "🤝", title: "Irmãos Mais Velhos", desc: "Davi e Miguel recebendo Daniel com ternura" },
+    { id: "c11-daniel-amor", emoji: "🍼", title: "Família com Cinco", desc: "O coração da casa se expandindo ainda mais" },
+    { id: "c11-daniel-uniao", emoji: "💛", title: "Cinco Corações", desc: "Nosso amor que não para de crescer" },
+  ],
+  12: [
+    { id: "c12-jp-orla", emoji: "🌴", title: "Orla de João Pessoa", desc: "Brisa mansa e caminhadas com a família na praia" },
+    { id: "c12-jp-mar", emoji: "🌊", title: "Paz Beira-Mar", desc: "A serenidade e acolhimento da nova cidade" },
+    { id: "c12-jp-missa", emoji: "⛪", title: "Missa aos Domingos", desc: "A família reunida na igreja em oração sincera" },
+    { id: "c12-jp-fe", emoji: "🙏", title: "Alicerce na Fé", desc: "Cristo como centro da união e proteção do lar" },
+  ],
+  13: [
+    { id: "c13-rotina-pracinha", emoji: "🎠", title: "Brincadeiras na Praça", desc: "Correria e risadas livres com os três filhos" },
+    { id: "c13-rotina-almoco", emoji: "🥪", title: "Almoço em Família", desc: "Mesa farta de afeto, conversas e presença" },
+    { id: "c13-rotina-animais", emoji: "🐾", title: "Visita aos Bichinhos", desc: "A curiosidade e alegria das crianças" },
+    { id: "c13-rotina-sol", emoji: "☀️", title: "Grandes Felicidades", desc: "A beleza profunda que reside nos dias simples" },
+  ],
+  14: [
+    { id: "c14-futuro-paz", emoji: "🕊️", title: "Serenidade e Dignidade", desc: "A força para caminhar sem medo do amanhã" },
+    { id: "c14-futuro-uniao", emoji: "🤝", title: "Mãos Dadas", desc: "Cinco histórias entrelaçadas pelo amor mais puro" },
+    { id: "c14-futuro-fe", emoji: "🤍", title: "Sustentados pela Fé", desc: "A esperança viva que nunca se apaga" },
+    { id: "c14-futuro-abraco", emoji: "✨", title: "O Grande Abraço", desc: "Enquanto houver um novo dia, haverá uma nova página com amor" },
+  ],
+};
+
 export type ChapterDialogs = {
   intro: { who: string; text: string }[];
   mid?: { who: string; text: string }[];
