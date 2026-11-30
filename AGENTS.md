@@ -34,3 +34,4 @@ use the editor.
 - Phaser is dynamically imported in `PhaserStage` (route is `ssr:false`); scenes talk to React only via the `Bridge` events, React owns menus/dialog/save.
 - Use Phaser ease names like "Sine.easeInOut" ("Sine.inOut" throws at runtime).
 - Dev-only `window.__game` exposes the Phaser game for scripted checks.
+- Installability is manifest-only (public/manifest.webmanifest + InstallPrompt in __root); no service worker, to keep previews fresh.

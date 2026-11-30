@@ -1,3 +1,4 @@
+import { openInstallPrompt } from "@/components/InstallPrompt";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { audio } from "./audio";
 import type { Bridge, GameEvent, Line, CollectItem } from "./bridge";
@@ -351,6 +352,14 @@ export function GameApp() {
                 }}
               >
                 Configurações
+              </MenuBtn>
+              <MenuBtn
+                onClick={() => {
+                  click();
+                  openInstallPrompt();
+                }}
+              >
+                📲 Instalar o jogo
               </MenuBtn>
             </div>
 
