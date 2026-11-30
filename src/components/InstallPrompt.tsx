@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import gameIcon from "../assets/nossa-historia-192.png.asset.json";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 type Platform = "ios" | "android" | "desktop";
@@ -70,7 +71,7 @@ export function InstallPrompt() {
     <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-background/70 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-labelledby="nh-install-title">
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-2xl">
         <div className="flex items-center gap-3">
-          <img src="/icon-192.png" alt="" className="h-14 w-14 rounded-xl" />
+          <img src={gameIcon.url} alt="" className="h-14 w-14 rounded-xl" />
           <div>
             <h2 id="nh-install-title" className="font-serif text-xl font-bold">Instale “Nossa História”</h2>
             <p className="text-sm text-muted-foreground">Jogue em tela cheia, com ícone na tela inicial.</p>

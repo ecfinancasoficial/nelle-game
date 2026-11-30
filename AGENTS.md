@@ -35,3 +35,4 @@ use the editor.
 - Use Phaser ease names like "Sine.easeInOut" ("Sine.inOut" throws at runtime).
 - Dev-only `window.__game` exposes the Phaser game for scripted checks.
 - Installability is manifest-only (public/manifest.webmanifest + InstallPrompt in __root); no service worker, to keep previews fresh.
+- App icons use CDN asset pointers in the manifest, install dialog, and Apple head link; keep only the small favicon in public so media stays externalized and browser icon discovery works.
