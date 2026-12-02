@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GameApp } from "@/game/GameApp";
+import socialImage from "@/assets/nossa-historia-social-centered.jpg.asset.json";
 
 export const Route = createFileRoute("/")({
   ssr: false,
@@ -11,8 +12,8 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: "Jogue a história de amor de Eduardo e Danelle, fase por fase." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: "https://nellegame.lovable.app/__l5e/assets-v1/495a355d-cecc-4827-8284-9cce6586a91c/nossa-historia-social.jpg" },
-      { name: "twitter:image", content: "https://nellegame.lovable.app/__l5e/assets-v1/495a355d-cecc-4827-8284-9cce6586a91c/nossa-historia-social.jpg" },
+      { property: "og:image", content: `https://nellegame.lovable.app${socialImage.url}` },
+      { name: "twitter:image", content: `https://nellegame.lovable.app${socialImage.url}` },
     ],
   }),
   component: GameApp,

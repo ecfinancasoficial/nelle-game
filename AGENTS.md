@@ -36,3 +36,4 @@ use the editor.
 - Dev-only `window.__game` exposes the Phaser game for scripted checks.
 - Installability is manifest-only (public/manifest.webmanifest + InstallPrompt in __root); no service worker, to keep previews fresh.
 - App icons use CDN asset pointers in the manifest, install dialog, and Apple head link; keep only the small favicon in public so media stays externalized and browser icon discovery works.
+- Home share-image metadata derives its absolute public URL from a CDN asset pointer; this keeps both social tags aligned with the stored image.
