@@ -1,6 +1,7 @@
 export type Save = {
   started: boolean; unlocked: number; score: number;
   memories: string[]; medals: string[]; volume: number; muted: boolean;
+  ridePhoto?: string;
 };
 const KEY = "nossa-historia-save-v1";
 export const defaultSave = (): Save => ({ started: false, unlocked: 1, score: 0, memories: [], medals: [], volume: 0.7, muted: false });

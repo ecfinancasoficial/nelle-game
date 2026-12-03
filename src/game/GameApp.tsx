@@ -76,6 +76,9 @@ export function GameApp() {
     if (e.type === "phone_minigame") {
       setShowPhoneMinigame(true);
     }
+    if (e.type === "ride_photo") {
+      update((s) => ({ ...s, ridePhoto: e.image, memories: addUnique(s.memories, "ride-disney") }));
+    }
 
     if (e.type === "collect") {
       const item: CollectItem = e.item;
@@ -225,7 +228,7 @@ export function GameApp() {
 
         {/* Notificação Toast animada ao coletar item */}
         {toast && (
-          <div className="absolute top-24 left-1/2 -translate-x-1/2 glass rounded-2xl px-5 py-3 font-display animate-in fade-in zoom-in slide-in-from-top-3 z-40 max-w-sm w-[90%] text-center border-2 border-gold/60 shadow-2xl backdrop-blur-md">
+          <div className="absolute top-44 md:top-24 left-1/2 -translate-x-1/2 glass rounded-2xl px-5 py-3 font-display animate-in fade-in zoom-in slide-in-from-top-3 z-40 max-w-sm w-[90%] text-center border-2 border-gold/60 shadow-2xl backdrop-blur-md">
             <div className="flex items-center justify-center gap-2">
               <span className="text-2xl">{toast.emoji}</span>
               <span className="font-bold text-base text-gold">{toast.title}</span>
@@ -405,7 +408,7 @@ export function GameApp() {
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
               {albumMemories.map((m) => {
-                const got = save.memories.includes(m.id) || m.chapter < save.unlocked;
+                const got = save.memories.includes(m.id) || (m.id !== "ride-disney" && m.chapter < save.unlocked);
                 return (
                   <button
                     key={m.id}
@@ -415,6 +418,7 @@ export function GameApp() {
                       got ? "border-gold/40 hover:border-gold hover:scale-[1.02] cursor-pointer" : "opacity-40 border-transparent cursor-not-allowed"
                     }`}
                   >
+                    {m.id === "ride-disney" && save.ridePhoto && <img src={save.ridePhoto} alt="Família na montanha-russa do jogo" className="w-full aspect-video object-cover rounded-lg mb-3" />}
                     <div className="flex items-center justify-between">
                       <span className="text-3xl">{got ? m.emoji : "❔"}</span>
                       {m.year && <span className="text-xs px-2 py-0.5 rounded-full bg-gold/20 text-gold font-bold">{m.year}</span>}
@@ -455,6 +459,7 @@ export function GameApp() {
           <div className="fixed inset-0 bg-night/85 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-in fade-in">
             <div className="glass max-w-md w-full rounded-3xl p-6 text-center border-2 border-gold shadow-2xl animate-in zoom-in-95">
               <div className="text-5xl mb-2">{selectedMemory.emoji}</div>
+              {selectedMemory.id === "ride-disney" && save.ridePhoto && <img src={save.ridePhoto} alt="Foto da aventura na montanha-russa" className="w-full aspect-video object-cover rounded-lg mb-3" />}
               {selectedMemory.year && (
                 <span className="text-xs px-3 py-1 rounded-full bg-gold/20 text-gold font-bold uppercase tracking-wider">
                   {selectedMemory.year}

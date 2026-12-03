@@ -105,7 +105,8 @@ export function characterShadowRig(scene: Phaser.Scene, palette: ScenePalette, c
   const rigs = characters.map((sprite) => ({ sprite, shadow: scene.add.ellipse(sprite.x, 640, 48, 12, palette.shadow, 0.3).setDepth(7), contact: scene.add.ellipse(sprite.x, 640, 26, 5, palette.shadow, 0.2).setDepth(7) }));
   return () => {
     for (const { sprite, shadow, contact } of rigs) {
-      if (!sprite.active || !sprite.body) { shadow.setVisible(false); contact.setVisible(false); continue; }
+      if (!sprite.active || !sprite.visible || !sprite.body) { shadow.setVisible(false); contact.setVisible(false); continue; }
+      shadow.setVisible(true); contact.setVisible(true);
       const feet = sprite.body.bottom;
       let surface = 720;
       for (const child of solids.getChildren()) {

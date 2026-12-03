@@ -3,6 +3,7 @@ import type { Bridge } from "../bridge";
 import { chapters, chapterDialogsData, chapterCollectibles, type Chapter, type CollectibleItem } from "../content";
 import { makeTextures } from "./textures";
 import { bevelPlatform, buildDepthLandscape, characterShadowRig, scenePalette, type ScenePalette } from "./depth";
+import { EnvironmentInteractions } from "./interactions";
 
 const W = 3800;
 const H = 720;
@@ -51,6 +52,7 @@ export class StoryScene extends Phaser.Scene {
   currentDialogId = "";
   visualPalette?: ScenePalette;
   updateDepth: (() => void) | undefined;
+  interactions?: EnvironmentInteractions;
 
   constructor() {
     super("StoryScene");
@@ -90,11 +92,12 @@ export class StoryScene extends Phaser.Scene {
     this.updateDepth = characterShadowRig(this, this.visualPalette, [this.player, ...this.familyNPCs, ...(this.danelle ? [this.danelle] : []), ...(this.mariana ? [this.mariana] : [])], solids);
     this.spawnCollectibles();
     this.createWeatherEffects();
+    this.interactions = new EnvironmentInteractions(this);
 
     // Fogos interativos clicáveis na fase da Disney
     if (this.chapterNumber === 10) {
       this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-        if (pointer.worldY < 480 && !this.done) {
+        if (pointer.worldY < 480 && !this.done && !this.bridge.blocked() && !this.interactions?.busy) {
           this.launchFirework(pointer.worldX, pointer.worldY);
         }
       });
@@ -159,6 +162,7 @@ export class StoryScene extends Phaser.Scene {
     const n = this.chapterNumber;
     let targetX = this.danelle ? this.danelle.x : 3200;
     let objective = this.chapterData.objective;
+    if (this.interactions?.pending) return { objective: this.interactions.label, targetX: this.interactions.x };
 
     if ((n === 1 || n === 2) && !this.talkedMariana && this.mariana) {
       objective = "Encontre a prima Mariana";
@@ -851,7 +855,8 @@ export class StoryScene extends Phaser.Scene {
     const p = this.player;
     const body = p.body as Phaser.Physics.Arcade.Body;
 
-    if (this.isSliding) return;
+    this.interactions?.update(delta, this.bridge.blocked());
+    if (this.isSliding || this.interactions?.busy) return;
 
     if (p.y > H + 60) {
       p.setPosition(Math.max(120, p.x - 280), 400);
@@ -868,7 +873,9 @@ export class StoryScene extends Phaser.Scene {
     // Checagem de interação com o Carro (Fase 4 - Pedido de Noivado)
     const nearCar = this.chapterNumber === 4 && p.x >= 1380 && p.x <= 1680 && !this.done;
 
-    if (nearSlide) {
+    if (this.interactions?.near) {
+      this.prompt.setVisible(true).setPosition(p.x, p.y - 85).setText(`E / ✋ ${this.interactions.label}`);
+    } else if (nearSlide) {
       this.prompt.setVisible(true).setPosition(760, 195).setText("E / ✋ Descer no Toboágua! 🌊");
     } else if (nearCar) {
       this.prompt.setVisible(true).setPosition(1530, 480).setText("E / ✋ Abrir Celular e Enviar Pedido! 💍");
@@ -963,7 +970,9 @@ export class StoryScene extends Phaser.Scene {
 
     // Ações ao interagir
     if ((act && !this.actPrev) || actQ) {
-      if (nearSlide) {
+      if (this.interactions?.near) {
+        this.interactions.activate();
+      } else if (nearSlide) {
         this.startWaterSlide();
       } else if (nearCar) {
         p.setVelocity(0, 0);

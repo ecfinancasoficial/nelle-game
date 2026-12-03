@@ -22,6 +22,7 @@ export type GameEvent =
   | { type: "collect"; item: CollectItem }
   | { type: "dialog"; id: string; lines: Line[] }
   | { type: "phone_minigame" }
+  | { type: "ride_photo"; image: string }
   | { type: "sfx"; name: "jump" | "collect" | "heart" | "success" | "land" | "snap" | "firework" | "rock" | "chime" }
   | { type: "complete"; chapter?: number; hearts: number; heartsTotal: number; score: number };
 
