@@ -34,6 +34,7 @@ export type GameEvent =
   | { type: "dialog"; id: string; lines: Line[] }
   | { type: "phone_minigame" }
   | { type: "incomplete_prompt"; missingItems: number; needMariana: boolean }
+  | { type: "ride_photo"; image: string }
   | { type: "sfx"; name: "jump" | "collect" | "heart" | "success" | "land" | "snap" | "firework" | "rock" | "chime" | "blip" }
   | { type: "complete"; chapter?: number; collected?: number; total?: number; hearts: number; heartsTotal: number; score: number };
 

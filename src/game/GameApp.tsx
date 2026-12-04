@@ -1,9 +1,11 @@
+import { openInstallPrompt } from "@/components/InstallPrompt";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { audio } from "./audio";
 import type { Bridge, GameEvent, Line, CollectItem, HudProgressItem } from "./bridge";
-import { albumMemories, chapters, chapterCollectibles, characterProfiles, endingMessage, medals, names, type Memory } from "./content";
+import { albumMemories, chapters, chapterCollectibles, characterProfiles, endingMessage, medals, names, secretUnlockText, type Memory } from "./content";
 import { addUnique, defaultSave, loadSave, writeSave, type Save } from "./save";
 import { PhaserStage } from "./PhaserStage";
+import { canPlayChapter, registerSecretTap, SECRET_TAP_COUNT, unlockAllChapters } from "./secretUnlock";
 
 type Screen = "title" | "chapters" | "gallery" | "settings" | "play" | "complete";
 
@@ -53,6 +55,12 @@ export function GameApp() {
   const [portraitNoticeDismissed, setPortraitNoticeDismissed] = useState(false);
   const [result, setResult] = useState<{ chapter: number; score: number; newMedals: string[]; memoryTitle?: string } | null>(null);
   const [paused, setPaused] = useState(false);
+  const [secretRevealed, setSecretRevealed] = useState(false);
+  const secretTaps = useRef({ count: 0, lastTap: 0 });
+
+  useEffect(() => {
+    secretTaps.current = { count: 0, lastTap: 0 };
+  }, [screen]);
 
   const gameRef = useRef<{
     events: { emit: (n: string, ...a: unknown[]) => void };
@@ -122,6 +130,9 @@ export function GameApp() {
     if (e.type === "phone_minigame") {
       setShowPhoneMinigame(true);
     }
+    if (e.type === "ride_photo") {
+      update((s) => ({ ...s, ridePhoto: e.image, memories: addUnique(s.memories, "ride-disney") }));
+    }
 
     if (e.type === "incomplete_prompt") {
       setIncompletePrompt({ missingItems: e.missingItems, needMariana: e.needMariana });
@@ -135,7 +146,7 @@ export function GameApp() {
 
     if (e.type === "complete") {
       const chNum = e.chapter || currentChapter;
-      const chapterMems = albumMemories.filter((m) => m.chapter === chNum);
+      const chapterMems = albumMemories.filter((m) => m.chapter === chNum && m.id !== "ride-disney");
       const primaryMem = chapterMems[0] || albumMemories[0]!;
       const medalKey = `c${chNum}-${chNum === 1 ? "festa" : chNum === 2 ? "beijo" : chNum === 3 ? "parque" : chNum === 4 ? "noivado" : chNum === 5 ? "casamento" : chNum === 6 ? "bahia" : chNum === 7 ? "viagens" : chNum === 8 ? "recife" : chNum === 9 ? "gemeos" : chNum === 10 ? "disney" : chNum === 11 ? "daniel" : chNum === 12 ? "joaopessoa" : chNum === 13 ? "rotina" : "continua"}`;
 
@@ -251,7 +262,7 @@ export function GameApp() {
     setCurrentChapter(chapNum);
     startChapterMusic(chapNum);
     if (fresh) {
-      update(() => ({ ...defaultSave(), started: true, volume: save.volume, muted: save.muted }));
+      update(() => ({ ...defaultSave(), started: true, volume: save.volume, muted: save.muted, allChaptersUnlocked: save.allChaptersUnlocked }));
     } else {
       update((s) => ({ ...s, started: true }));
     }
@@ -271,6 +282,15 @@ export function GameApp() {
   };
 
   const click = () => audio.sfx("heart");
+
+  const tapTitleHeart = () => {
+    secretTaps.current = registerSecretTap(secretTaps.current, Date.now());
+    if (secretTaps.current.count < SECRET_TAP_COUNT) return;
+    secretTaps.current = { count: 0, lastTap: 0 };
+    update(unlockAllChapters);
+    audio.sfx("success");
+    setSecretRevealed(true);
+  };
 
   if (screen === "play") {
     const worldW = hud.worldWidth || 3800;
@@ -407,7 +427,7 @@ export function GameApp() {
         {toast && (
           <button
             onClick={() => setToastQueue((q) => q.slice(1))}
-            className="absolute top-28 md:top-24 left-1/2 -translate-x-1/2 glass rounded-2xl px-5 py-3 font-display animate-in fade-in zoom-in slide-in-from-top-3 z-40 max-w-sm w-[90%] text-center border-2 border-gold/60 shadow-2xl backdrop-blur-md cursor-pointer"
+            className="absolute top-44 md:top-24 left-1/2 -translate-x-1/2 glass rounded-2xl px-5 py-3 font-display animate-in fade-in zoom-in slide-in-from-top-3 z-40 max-w-sm w-[90%] text-center border-2 border-gold/60 shadow-2xl backdrop-blur-md cursor-pointer"
           >
             <div className="flex items-center justify-center gap-2">
               <span className="text-2xl">{toast.emoji}</span>
@@ -559,6 +579,7 @@ export function GameApp() {
       <div className="relative w-full max-w-2xl text-center z-10 py-6">
         {screen === "title" && (
           <div className="animate-in fade-in duration-1000">
+            <MenuBtn icon ariaLabel="Coração da Nossa História" onClick={tapTitleHeart}>💛</MenuBtn>
             <div className="text-gold tracking-[0.35em] text-xs md:text-sm uppercase font-semibold">
               {names.hero} & {names.heroine}
             </div>
@@ -617,6 +638,14 @@ export function GameApp() {
               >
                 Configurações
               </MenuBtn>
+              <MenuBtn
+                onClick={() => {
+                  click();
+                  openInstallPrompt();
+                }}
+              >
+                📲 Instalar o jogo
+              </MenuBtn>
             </div>
 
             <Progress save={save} />
@@ -627,7 +656,7 @@ export function GameApp() {
           <Panel title="Capítulos da Nossa Vida" back={() => setScreen("title")}>
             <div className="grid gap-3 w-full">
               {chapters.map((c) => {
-                const open = c.n <= save.unlocked;
+                const open = canPlayChapter(save, c.n);
                 const stat = save.chapterStats[c.n];
                 return (
                   <button
@@ -672,7 +701,8 @@ export function GameApp() {
           const allCollectibles = Object.values(chapterCollectibles).flat();
           const unlockedCollectibles = allCollectibles.filter((c) => save.memories.includes(c.id)).length;
           const isMemUnlocked = (m: Memory) =>
-            save.memories.includes(m.id) || (m.chapter === 14 ? save.chapterStats[14] !== undefined : m.chapter < save.unlocked);
+            save.memories.includes(m.id) ||
+            (m.id !== "ride-disney" && (m.chapter === 14 ? save.chapterStats[14] !== undefined : m.chapter < save.unlocked));
           const unlockedMemoriesCount = albumMemories.filter(isMemUnlocked).length;
 
           return (
@@ -697,10 +727,13 @@ export function GameApp() {
                         got ? "border-gold/40 hover:border-gold hover:scale-[1.02] cursor-pointer" : "opacity-40 border-transparent cursor-not-allowed"
                       }`}
                     >
+                      {m.id === "ride-disney" && save.ridePhoto && (
+                        <img src={save.ridePhoto} alt="Família na montanha-russa do jogo" className="w-full aspect-video object-cover rounded-lg mb-3" />
+                      )}
                       <div className="flex items-center justify-between">
                         <span className="text-3xl">{got ? m.emoji : "❔"}</span>
                         <div className="flex items-center gap-1.5">
-                          {got && itemsForChap.length > 0 && (
+                          {got && m.id !== "ride-disney" && itemsForChap.length > 0 && (
                             <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-foreground/80">
                               ✨ {gotItemsCount}/{itemsForChap.length}
                             </span>
@@ -740,11 +773,26 @@ export function GameApp() {
           );
         })()}
 
+        {secretRevealed && (
+          <div role="dialog" aria-modal="true" aria-labelledby="secret-title" className="fixed inset-0 bg-night/85 backdrop-blur-md flex items-center justify-center p-4 z-50">
+            <div className="glass max-w-md w-full rounded-lg p-6 text-center border border-gold shadow-2xl motion-safe:animate-in motion-safe:zoom-in-95">
+              <div className="text-5xl mb-3" aria-hidden="true">💛</div>
+              <h2 id="secret-title" className="font-display text-2xl font-bold text-gold">{secretUnlockText.title}</h2>
+              <p className="mt-3 text-foreground">{secretUnlockText.message}</p>
+              <div className="mt-6 flex flex-col items-center gap-3">
+                <MenuBtn primary onClick={() => { setSecretRevealed(false); setScreen("chapters"); }}>{secretUnlockText.action}</MenuBtn>
+                <MenuBtn onClick={() => setSecretRevealed(false)}>{secretUnlockText.close}</MenuBtn>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Modal de Leitura Detalhada da Lembrança e seus Colecionáveis */}
         {selectedMemory && (
           <div className="fixed inset-0 bg-night/85 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-in fade-in">
             <div className="glass max-w-lg w-full rounded-3xl p-6 text-center border-2 border-gold shadow-2xl animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
               <div className="text-5xl mb-2">{selectedMemory.emoji}</div>
+              {selectedMemory.id === "ride-disney" && save.ridePhoto && <img src={save.ridePhoto} alt="Foto da aventura na montanha-russa" className="w-full aspect-video object-cover rounded-lg mb-3" />}
               {selectedMemory.year && (
                 <span className="text-xs px-3 py-1 rounded-full bg-gold/20 text-gold font-bold uppercase tracking-wider">
                   {selectedMemory.year}
@@ -1222,11 +1270,12 @@ function Progress({ save }: { save: Save }) {
   );
 }
 
-function MenuBtn({ children, onClick, primary }: { children: React.ReactNode; onClick: () => void; primary?: boolean }) {
+function MenuBtn({ children, onClick, primary, icon, ariaLabel }: { children: React.ReactNode; onClick: () => void; primary?: boolean; icon?: boolean; ariaLabel?: string }) {
   return (
     <button
       onClick={onClick}
-      className={`w-72 max-w-full rounded-full px-6 py-3 font-display text-base md:text-lg transition-transform hover:scale-105 active:scale-95 shadow-md border ${
+      aria-label={ariaLabel}
+      className={icon ? "inline-flex items-center justify-center w-12 h-12 text-3xl text-gold rounded-full touch-manipulation select-none transition-transform hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-gold" : `w-72 max-w-full rounded-full px-6 py-3 font-display text-base md:text-lg transition-transform hover:scale-105 active:scale-95 shadow-md border ${
         primary ? "bg-gold text-night font-bold shadow-gold border-gold" : "glass border-gold/30 hover:border-gold/60 text-foreground"
       }`}
     >

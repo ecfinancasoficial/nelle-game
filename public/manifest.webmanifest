@@ -1,0 +1,26 @@
+{
+  "name": "Nossa História – Juntos em Todas as Fases",
+  "short_name": "Nossa História",
+  "description": "O jogo da história de Eduardo e Danelle.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#2a1430",
+  "theme_color": "#2a1430",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/__l5e/assets-v1/b7fdab8a-e706-4979-9f93-6bfb36925439/nossa-historia-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/__l5e/assets-v1/1d345e3f-a0f1-4820-9be5-ddc6096bea97/nossa-historia-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

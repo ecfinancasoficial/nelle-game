@@ -15,6 +15,8 @@ export type Save = {
   chapterStats: Record<number, ChapterProgress>;
   volume: number;
   muted: boolean;
+  ridePhoto?: string;
+  allChaptersUnlocked: boolean;
 };
 
 const KEY = "nossa-historia-save-v1";
@@ -28,8 +30,8 @@ export const defaultSave = (): Save => ({
   chapterStats: {},
   volume: 0.7,
   muted: false,
+  allChaptersUnlocked: false,
 });
-
 export function loadSave(): Save {
   try {
     const r = localStorage.getItem(KEY);

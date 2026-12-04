@@ -73,6 +73,16 @@
 }
 
 :root {
+  --scene-shadow: oklch(0.19 0.035 265);
+  --scene-rim: oklch(0.94 0.07 85);
+  --scene-foliage: oklch(0.38 0.07 150);
+  --scene-distant: oklch(0.55 0.045 280);
+  --scene-middle: oklch(0.43 0.045 250);
+  --scene-near: oklch(0.31 0.045 225);
+  --scene-wall: oklch(0.62 0.05 55);
+  --scene-window: oklch(0.89 0.11 80);
+  --scene-character-light: oklch(0.97 0.04 85 / 42%);
+  --scene-character-shade: oklch(0.19 0.035 265 / 42%);
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.129 0.042 264.695);

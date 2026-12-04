@@ -2,6 +2,8 @@ import Phaser from "phaser";
 import type { Bridge } from "../bridge";
 import { chapters, chapterDialogsData, chapterCollectibles, chapterHints, type Chapter, type CollectibleItem } from "../content";
 import { makeTextures } from "./textures";
+import { bevelPlatform, buildDepthLandscape, characterShadowRig, scenePalette, type ScenePalette } from "./depth";
+import { EnvironmentInteractions } from "./interactions";
 
 const W = 3800;
 const H = 720;
@@ -237,6 +239,9 @@ export class StoryScene extends Phaser.Scene {
   houseStageG?: Phaser.GameObjects.Graphics | undefined;
   houseStageLabel?: Phaser.GameObjects.Text | undefined;
   lastTripZone = "";
+  visualPalette?: ScenePalette;
+  updateDepth: (() => void) | undefined;
+  interactions?: EnvironmentInteractions;
 
   constructor() {
     super("StoryScene");
@@ -263,10 +268,12 @@ export class StoryScene extends Phaser.Scene {
     this.jumpBufferTimer = 0;
     this.jumpsLeft = 2;
     this.hudSyncTimer = 0;
+    this.updateDepth = undefined;
   }
 
   create() {
     this.bridge = this.registry.get("bridge");
+    this.visualPalette = scenePalette();
     makeTextures(this);
 
     this.physics.world.setBounds(0, 0, W, H + 250);
@@ -276,13 +283,15 @@ export class StoryScene extends Phaser.Scene {
     this.buildLevelPlatforms(solids);
 
     this.spawnCharacters(solids);
+    this.updateDepth = characterShadowRig(this, this.visualPalette, [this.player, ...this.familyNPCs, ...(this.danelle ? [this.danelle] : []), ...(this.mariana ? [this.mariana] : [])], solids);
     this.spawnCollectibles();
     this.createWeatherEffects();
+    this.interactions = new EnvironmentInteractions(this);
 
     // Fogos interativos clicáveis na fase da Disney
     if (this.chapterNumber === 10) {
       this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-        if (pointer.worldY < 480 && !this.done && !this.bridge.blocked()) {
+        if (pointer.worldY < 480 && !this.done && !this.bridge.blocked() && !this.interactions?.busy) {
           this.launchFirework(pointer.worldX, pointer.worldY);
         }
       });
@@ -380,6 +389,8 @@ export class StoryScene extends Phaser.Scene {
       specialTarget = { x: 760, emoji: "🏊", label: "Toboágua" };
     } else if (n === 4) {
       specialTarget = { x: 1530, emoji: "🚗", label: "Carro" };
+    } else if (this.interactions?.pending) {
+      specialTarget = { x: this.interactions.x, emoji: n === 10 ? "🎢" : "✨", label: this.interactions.label };
     }
 
     if ((n === 1 || n === 2) && !this.talkedMariana && this.mariana) {
@@ -515,6 +526,7 @@ export class StoryScene extends Phaser.Scene {
 
     const block = (x: number, y: number, w: number, h = 64) => {
       this.add.tileSprite(x, y, w, h, groundTex).setOrigin(0).setDepth(5);
+      if (this.visualPalette) bevelPlatform(this, this.visualPalette, x, y, w, h);
       const b = solids.create(x + w / 2, y + h / 2, undefined) as Phaser.Physics.Arcade.Sprite;
       b.setVisible(false).setDisplaySize(w, h).refreshBody();
     };
@@ -620,6 +632,7 @@ export class StoryScene extends Phaser.Scene {
     // 1. Torre de acesso do toboágua com degraus em escada
     const block = (x: number, y: number, w: number, h: number) => {
       this.add.tileSprite(x, y, w, h, "ground_water").setOrigin(0).setDepth(5);
+      if (this.visualPalette) bevelPlatform(this, this.visualPalette, x, y, w, h);
       const b = solids.create(x + w / 2, y + h / 2, undefined) as Phaser.Physics.Arcade.Sprite;
       b.setVisible(false).setDisplaySize(w, h).refreshBody();
     };
@@ -1158,10 +1171,12 @@ export class StoryScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number) {
+    this.updateDepth?.();
     const p = this.player;
     const body = p.body as Phaser.Physics.Arcade.Body;
 
-    if (this.isSliding) return;
+    this.interactions?.update(delta, this.bridge.blocked());
+    if (this.isSliding || this.interactions?.busy) return;
 
     if (p.y > H + 60) {
       p.setPosition(Math.max(120, p.x - 280), 400);
@@ -1178,7 +1193,9 @@ export class StoryScene extends Phaser.Scene {
     // Checagem de interação com o Carro (Fase 4 - Pedido de Noivado)
     const nearCar = this.chapterNumber === 4 && p.x >= 1380 && p.x <= 1680 && !this.done;
 
-    if (nearSlide) {
+    if (this.interactions?.near) {
+      this.prompt.setVisible(true).setPosition(p.x, p.y - 85).setText(`E / ✋ ${this.interactions.label}`);
+    } else if (nearSlide) {
       this.prompt.setVisible(true).setPosition(760, 195).setText("E / ✋ Descer no Toboágua! 🌊");
     } else if (nearCar) {
       this.prompt.setVisible(true).setPosition(1530, 480).setText("E / ✋ Abrir Celular e Enviar Pedido! 💍");
@@ -1288,7 +1305,9 @@ export class StoryScene extends Phaser.Scene {
 
     // Ações ao interagir
     if ((act && !this.actPrev) || actQ) {
-      if (nearSlide) {
+      if (this.interactions?.near) {
+        this.interactions.activate();
+      } else if (nearSlide) {
         this.startWaterSlide();
       } else if (nearCar) {
         p.setVelocity(0, 0);
@@ -1376,21 +1395,7 @@ export class StoryScene extends Phaser.Scene {
       }
     }
 
-    const layer = (f: number, col: number, baseY: number, minH: number, maxH: number) => {
-      const g = this.add.graphics().setScrollFactor(f);
-      const span = 1280 + W * f + 200;
-      for (let x = -100; x < span; ) {
-        const w = 70 + Math.random() * 100;
-        const h = minH + Math.random() * (maxH - minH);
-        g.fillStyle(col);
-        g.fillRect(x, baseY - h, w, h + 200);
-        x += w + 8;
-      }
-    };
-
-    layer(0.15, 0x4c1d95, 600, 100, 240);
-    layer(0.35, 0x312e81, 640, 120, 280);
-    layer(0.6, 0x1e1b4b, 680, 80, 220);
+    if (this.visualPalette) buildDepthLandscape(this, this.visualPalette, bgType, W, H);
   }
 
   // Efeitos climáticos e ambientais sutis por fase

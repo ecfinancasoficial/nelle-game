@@ -1,6 +1,13 @@
 // Conteúdo narrativo oficial do jogo "NOSSA HISTÓRIA - Eduardo e Danelle"
 // Baseado na história real da família.
 
+export const secretUnlockText = {
+  title: "Segredo desbloqueado!",
+  message: "Todos os 14 capítulos estão liberados com amor ❤️",
+  action: "Escolher uma fase",
+  close: "Voltar ao menu",
+};
+
 export const names = {
   hero: "Eduardo",
   heroine: "Danelle",
@@ -617,3 +624,27 @@ export const medals: Record<string, { title: string; desc: string }> = {
   "c14-continua": { title: "Uma Vida de Amor e Fé", desc: "Concluiu a história e uniu os cinco corações" },
   "c-coracoes": { title: "Corações de Ouro", desc: "Coletou todos os corações dourados de uma fase" },
 };
+
+// Fictional playable scenery, not new claims about the family's real history.
+export const environmentInteractions: Record<number, { label: string; result: string; kind: string; x: number }> = {
+  1: { label: "Tocar a vitrola", result: "Festa animada!", kind: "music", x: 620 },
+  2: { label: "Acender o abajur", result: "Um cantinho iluminado", kind: "lamp", x: 2680 },
+  5: { label: "Tocar o sino", result: "Pétalas ao vento", kind: "bell", x: 2850 },
+  6: { label: "Preparar o jantar", result: "Jantar pronto!", kind: "stove", x: 2550 },
+  7: { label: "Fotografar a paisagem", result: "Paisagem registrada!", kind: "photo", x: 1950 },
+  8: { label: "Erguer as paredes", result: "Mais um pedaço do nosso lar", kind: "build", x: 2770 },
+  9: { label: "Dar corda na caixinha", result: "Uma melodia de carinho", kind: "mobile", x: 2750 },
+  10: { label: "Embarcar na montanha-russa", result: "Uma volta cheia de magia!", kind: "coaster", x: 560 },
+  11: { label: "Iluminar o móbile", result: "Estrelinhas no quarto", kind: "mobile", x: 2700 },
+  12: { label: "Pegar água de coco", result: "Pausa refrescante!", kind: "coconut", x: 1800 },
+  13: { label: "Brincar no balanço", result: "Diversão na pracinha!", kind: "swing", x: 2400 },
+  14: { label: "Soltar lanternas", result: "Luzes de esperança", kind: "lantern", x: 2650 },
+};
+export const coasterText = {
+  station: "MONTANHA-RUSSA MÁGICA",
+  lift: "Subindo…",
+  drop: "Lá vamos nós!",
+  photo: "Foto da aventura!",
+  memory: { id: "ride-disney", chapter: 10, title: "Nossa Montanha-Russa", subtitle: "Foto da aventura no jogo", text: "Um registro da família na montanha-russa mágica desta aventura.", emoji: "🎢" },
+};
+albumMemories.push(coasterText.memory);

@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { shadeCharacter } from "./depth";
 
 type PersonOpts = {
   shirt: number;
@@ -43,6 +44,7 @@ function person(s: Phaser.Scene, key: string, o: PersonOpts) {
 
     g.generateTexture(key, 40, 48);
     g.destroy();
+    shadeCharacter(s, key, 40, 48);
     return;
   }
 
@@ -94,6 +96,7 @@ function person(s: Phaser.Scene, key: string, o: PersonOpts) {
 
     g.generateTexture(key, 64, 72);
     g.destroy();
+    shadeCharacter(s, key, 64, 72);
     return;
   }
 
@@ -158,6 +161,13 @@ function person(s: Phaser.Scene, key: string, o: PersonOpts) {
   }
 
   // Olhos grandes estilo animação
+  // Mechas iluminadas e pescoço sombreado sugerem volume sem alterar a silhueta.
+  g.lineStyle(2 * sc, 0xffffff, 0.2);
+  g.beginPath();
+  g.arc(24 * sc, 20 * sc, 13 * sc, 3.5, 4.8);
+  g.strokePath();
+  g.fillStyle(0x7a3b2a, 0.15);
+  g.fillEllipse(25 * sc, 38 * sc, 12 * sc, 4 * sc);
   g.fillStyle(0xffffff);
   g.fillEllipse(19 * sc, 24 * sc, 8 * sc, 10 * sc);
   g.fillEllipse(31 * sc, 24 * sc, 8 * sc, 10 * sc);
@@ -167,6 +177,11 @@ function person(s: Phaser.Scene, key: string, o: PersonOpts) {
   g.fillStyle(0xffffff);
   g.fillCircle(21 * sc, 24 * sc, 1.2 * sc);
   g.fillCircle(33 * sc, 24 * sc, 1.2 * sc);
+  // Pequeno nariz, com luz à esquerda e sombra à direita.
+  g.fillStyle(o.skin);
+  g.fillEllipse(26 * sc, 29 * sc, 5 * sc, 6 * sc);
+  g.fillStyle(0xffffff, 0.3);
+  g.fillCircle(25 * sc, 28 * sc, 1.3 * sc);
 
   // Bochechas e sorriso
   g.fillStyle(0xff9a8a, 0.6);
@@ -179,6 +194,7 @@ function person(s: Phaser.Scene, key: string, o: PersonOpts) {
 
   g.generateTexture(key, W, H);
   g.destroy();
+  shadeCharacter(s, key, W, H);
 }
 
 export function makeTextures(s: Phaser.Scene) {

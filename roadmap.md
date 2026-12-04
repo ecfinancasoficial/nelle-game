@@ -1,4 +1,7 @@
 # Nossa História – Roadmap
+- [x] Segredo de cinco toques no coração: acesso salvo aos 14 capítulos sem alterar conquistas; verificado PC/celular
+- [x] Pacote de interações: montanha-russa Disney, foto no álbum e ambientes vivos nos 14 capítulos; verificados PC/celular
+- [x] Qualidade visual 2.5D: relevo, iluminação, profundidade e verificação em PC/celular
 - [x] Estrutura, personagens, tela inicial, Fase 1 jogável, missões, salvamento, galeria, medalhas, áudio
 - [ ] Fase 2 – A Construção de uma Vida (cooperativa, troca Eduardo/Danelle)
 - [ ] Fase 3 – Nossa Maior Riqueza (três filhos)
