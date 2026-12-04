@@ -401,4 +401,31 @@ export function makeTextures(s: Phaser.Scene) {
     g.generateTexture("confetti", 12, 12);
     g.destroy();
   }
+
+  // Cruz dourada para Igreja (Fases 5 e 12)
+  if (!s.textures.exists("cross")) {
+    const g = s.make.graphics({ x: 0, y: 0 }, false);
+    g.fillStyle(0xfde047);
+    g.fillRoundedRect(16, 4, 8, 40, 3);
+    g.fillRoundedRect(6, 14, 28, 8, 3);
+    g.fillStyle(0xfffbeb, 0.8);
+    g.fillRect(18, 6, 3, 36);
+    g.generateTexture("cross", 40, 48);
+    g.destroy();
+  }
+
+  // Balão mágico colorido para Disney (Fase 10)
+  if (!s.textures.exists("balloon")) {
+    const g = s.make.graphics({ x: 0, y: 0 }, false);
+    g.lineStyle(2, 0xffffff, 0.7);
+    g.lineBetween(20, 34, 20, 62);
+    g.fillStyle(0xf43f5e);
+    g.fillEllipse(20, 20, 28, 34);
+    g.fillStyle(0xffffff, 0.45);
+    g.fillEllipse(14, 14, 7, 11);
+    g.fillStyle(0xf43f5e);
+    g.fillTriangle(16, 35, 24, 35, 20, 40);
+    g.generateTexture("balloon", 40, 64);
+    g.destroy();
+  }
 }

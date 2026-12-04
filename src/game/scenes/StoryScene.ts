@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { Bridge } from "../bridge";
-import { chapters, chapterDialogsData, chapterCollectibles, type Chapter, type CollectibleItem } from "../content";
+import { chapters, chapterDialogsData, chapterCollectibles, chapterHints, type Chapter, type CollectibleItem } from "../content";
 import { makeTextures } from "./textures";
 
 const W = 3800;
@@ -8,6 +8,190 @@ const H = 720;
 const SPEED = 260;
 const RUN = 1.6;
 const JUMP = 650;
+
+type LevelLayout = {
+  plats: [number, number, number][];
+  collectibles: [number, number][];
+  hearts: [number, number][];
+};
+
+function getLevelLayout(n: number): LevelLayout {
+  if (n === 3) {
+    // Layout do Parque Aquático: deixa espaço limpo para a torre do toboágua (x=520..830)
+    return {
+      plats: [
+        [320, 535, 170],
+        [860, 350, 200],
+        [1140, 440, 180],
+        [1420, 520, 180],
+        [1680, 430, 190],
+        [1940, 340, 190],
+        [2200, 260, 200],
+        [2480, 350, 180],
+        [2740, 440, 180],
+        [3000, 350, 200],
+        [3280, 460, 180],
+      ],
+      collectibles: [
+        [960, 290],
+        [1775, 370],
+        [2300, 200],
+        [3100, 290],
+      ],
+      hearts: [
+        [410, 480],
+        [760, 195],
+        [1230, 380],
+        [1510, 460],
+        [1775, 580],
+        [2035, 280],
+        [2570, 290],
+        [3370, 400],
+      ],
+    };
+  }
+
+  if (n === 7 || n === 12) {
+    // Layout Ondas / Praias
+    return {
+      plats: [
+        [320, 535, 190],
+        [580, 445, 200],
+        [850, 360, 200],
+        [1120, 460, 180],
+        [1420, 535, 200],
+        [1690, 445, 190],
+        [1950, 360, 190],
+        [2210, 280, 210],
+        [2490, 380, 180],
+        [2750, 480, 190],
+        [3010, 390, 200],
+        [3290, 500, 170],
+      ],
+      collectibles: [
+        [950, 300],
+        [1785, 385],
+        [2315, 220],
+        [3110, 330],
+      ],
+      hearts: [
+        [415, 475],
+        [680, 385],
+        [1210, 400],
+        [1520, 475],
+        [1785, 580],
+        [2045, 300],
+        [2580, 320],
+        [3375, 440],
+      ],
+    };
+  }
+
+  if (n === 4 || n === 5 || n === 8 || n === 9) {
+    // Layout Arco Triplo Equilibrado
+    return {
+      plats: [
+        [400, 535, 190],
+        [650, 450, 190],
+        [910, 535, 180],
+        [1260, 530, 180],
+        [1520, 440, 200],
+        [1790, 350, 200],
+        [2060, 445, 180],
+        [2350, 525, 180],
+        [2600, 435, 190],
+        [2860, 345, 210],
+        [3140, 450, 180],
+      ],
+      collectibles: [
+        [745, 390],
+        [1620, 380],
+        [2695, 375],
+        [2965, 285],
+      ],
+      hearts: [
+        [495, 475],
+        [1000, 475],
+        [1350, 470],
+        [1890, 290],
+        [2150, 385],
+        [2440, 465],
+        [2965, 580],
+        [3230, 390],
+      ],
+    };
+  }
+
+  if (n === 10 || n === 13 || n === 14) {
+    // Layout Grande Escalada Mágica
+    return {
+      plats: [
+        [350, 535, 180],
+        [600, 445, 190],
+        [860, 355, 200],
+        [1130, 270, 190],
+        [1410, 365, 190],
+        [1670, 455, 190],
+        [1940, 535, 180],
+        [2220, 445, 190],
+        [2480, 350, 200],
+        [2750, 260, 200],
+        [3020, 355, 200],
+        [3290, 465, 180],
+      ],
+      collectibles: [
+        [960, 295],
+        [1765, 395],
+        [2580, 290],
+        [3120, 295],
+      ],
+      hearts: [
+        [440, 475],
+        [695, 385],
+        [1225, 210],
+        [1505, 305],
+        [2030, 475],
+        [2315, 385],
+        [2850, 200],
+        [3380, 405],
+      ],
+    };
+  }
+
+  // Layout Padrão Clássico (Fases 1, 2, 6, 11)
+  return {
+    plats: [
+      [360, 530, 180],
+      [600, 440, 180],
+      [860, 350, 200],
+      [1140, 440, 180],
+      [1400, 520, 180],
+      [1660, 430, 180],
+      [1920, 340, 180],
+      [2180, 260, 200],
+      [2460, 350, 180],
+      [2720, 440, 180],
+      [2980, 350, 200],
+      [3260, 460, 180],
+    ],
+    collectibles: [
+      [960, 290],
+      [1750, 370],
+      [2280, 200],
+      [3080, 290],
+    ],
+    hearts: [
+      [450, 470],
+      [690, 380],
+      [1230, 380],
+      [1490, 460],
+      [1750, 580],
+      [2010, 280],
+      [2550, 290],
+      [3350, 400],
+    ],
+  };
+}
 
 export class StoryScene extends Phaser.Scene {
   bridge!: Bridge;
@@ -48,6 +232,11 @@ export class StoryScene extends Phaser.Scene {
 
   talkedMariana = false;
   currentDialogId = "";
+  hasRiddenSlide = false;
+  collectibleStates: { x: number; y: number; collected: boolean; item: CollectibleItem }[] = [];
+  houseStageG?: Phaser.GameObjects.Graphics | undefined;
+  houseStageLabel?: Phaser.GameObjects.Text | undefined;
+  lastTripZone = "";
 
   constructor() {
     super("StoryScene");
@@ -62,9 +251,14 @@ export class StoryScene extends Phaser.Scene {
     this.score = 0;
     this.done = false;
     this.talkedMariana = false;
+    this.hasRiddenSlide = false;
     this.isSliding = false;
     this.slideCooldown = false;
     this.familyNPCs = [];
+    this.collectibleStates = [];
+    this.houseStageG = undefined;
+    this.houseStageLabel = undefined;
+    this.lastTripZone = "";
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;
     this.jumpsLeft = 2;
@@ -88,7 +282,7 @@ export class StoryScene extends Phaser.Scene {
     // Fogos interativos clicáveis na fase da Disney
     if (this.chapterNumber === 10) {
       this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-        if (pointer.worldY < 480 && !this.done) {
+        if (pointer.worldY < 480 && !this.done && !this.bridge.blocked()) {
           this.launchFirework(pointer.worldX, pointer.worldY);
         }
       });
@@ -97,6 +291,10 @@ export class StoryScene extends Phaser.Scene {
     // Ouvinte para conclusão do minigame do celular no carro (Fase 4)
     this.game.events.on("phoneComplete", this.onPhoneComplete, this);
     this.events.once("shutdown", () => this.game.events.off("phoneComplete", this.onPhoneComplete, this));
+
+    // Ouvinte para confirmar conclusão mesmo com itens pendentes
+    this.game.events.on("forceFinishChapter", this.onForceFinishChapter, this);
+    this.events.once("shutdown", () => this.game.events.off("forceFinishChapter", this.onForceFinishChapter, this));
 
     // Prompt de interação com destaque visual
     this.prompt = this.add
@@ -149,25 +347,67 @@ export class StoryScene extends Phaser.Scene {
     this.events.once("shutdown", () => this.game.events.off("dialogClosed", this.onDialogClosed, this));
   }
 
-  getCurrentObjective(): { objective: string; targetX: number } {
+  getCurrentHint(): string | undefined {
     const n = this.chapterNumber;
-    let targetX = this.danelle ? this.danelle.x : 3200;
+    const px = this.player ? this.player.x : 0;
+    if (n === 1) {
+      if (px < 950 && !this.done) return chapterHints[1];
+      return undefined;
+    }
+    if (n === 3) {
+      if (!this.hasRiddenSlide && px < 1400) return chapterHints[3];
+      return "Agora explore as piscinas, colete as lembranças e encontre Danelle!";
+    }
+    return chapterHints[n];
+  }
+
+  getCurrentObjective(): {
+    objective: string;
+    targetX: number;
+    specialTarget: { x: number; emoji: string; label: string } | null;
+    endX: number;
+  } {
+    const n = this.chapterNumber;
+    const px = this.player ? this.player.x : 140;
+    const endX = n === 4 ? 1530 : this.danelle ? this.danelle.x : 3300;
+    let targetX = endX;
     let objective = this.chapterData.objective;
+    let specialTarget: { x: number; emoji: string; label: string } | null = null;
+
+    if ((n === 1 || n === 2) && !this.talkedMariana && this.mariana) {
+      specialTarget = { x: this.mariana.x, emoji: "💖", label: "Mariana" };
+    } else if (n === 3 && !this.hasRiddenSlide) {
+      specialTarget = { x: 760, emoji: "🏊", label: "Toboágua" };
+    } else if (n === 4) {
+      specialTarget = { x: 1530, emoji: "🚗", label: "Carro" };
+    }
 
     if ((n === 1 || n === 2) && !this.talkedMariana && this.mariana) {
       objective = "Encontre a prima Mariana";
       targetX = this.mariana.x;
     } else if (this.collectedItems < this.totalItems) {
-      objective = `Colete as lembranças da fase (${this.collectedItems}/${this.totalItems})`;
+      const remaining = this.collectibleStates.filter((c) => !c.collected);
+      if (remaining.length > 0) {
+        const nearest = remaining.reduce((best, cur) =>
+          Math.abs(cur.x - px) < Math.abs(best.x - px) ? cur : best
+        );
+        targetX = nearest.x;
+        objective = `Colete as lembranças (${this.collectedItems}/${this.totalItems}) · próx: ${nearest.item.emoji}`;
+      } else {
+        objective = `Colete as lembranças da fase (${this.collectedItems}/${this.totalItems})`;
+      }
+    } else if (n === 4) {
+      objective = "Vá até o carro e envie o pedido pelo celular 💍";
+      targetX = 1530;
     } else if (this.danelle) {
       objective = "Vá ao encontro de Danelle!";
       targetX = this.danelle.x;
     }
-    return { objective, targetX };
+    return { objective, targetX, specialTarget, endX };
   }
 
   hud() {
-    const { objective, targetX } = this.getCurrentObjective();
+    const { objective, targetX, specialTarget, endX } = this.getCurrentObjective();
     this.bridge.emit({
       type: "hud",
       collected: this.collectedItems,
@@ -178,6 +418,11 @@ export class StoryScene extends Phaser.Scene {
       objective,
       targetX,
       playerX: this.player ? this.player.x : 0,
+      endX,
+      worldWidth: W,
+      progressItems: this.collectibleStates.map((c) => ({ x: c.x, collected: c.collected, emoji: c.item.emoji })),
+      specialTarget,
+      hint: this.getCurrentHint(),
     });
   }
 
@@ -281,22 +526,9 @@ export class StoryScene extends Phaser.Scene {
     block(2450, 640, 150, 40); // Ponte suave sobre vão 2
     block(2600, 640, 1200, 80);
 
-    // Escadaria suave de plataformas - todos os saltos têm altura máxima de 80 a 90px e vão horizontal curto (<100px)
-    const plats = [
-      [360, 530, 180],
-      [600, 440, 180],
-      [860, 350, 200], // Rota do Item 1 (x=960, y=300)
-      [1140, 440, 180],
-      [1400, 520, 180],
-      [1660, 430, 180], // Rota do Item 2 (x=1750, y=380)
-      [1920, 340, 180],
-      [2180, 260, 200], // Topo da rota do Item 3 (x=2280, y=210)
-      [2460, 350, 180],
-      [2720, 440, 180],
-      [2980, 350, 200], // Rota do Item 4 (x=3080, y=300)
-      [3260, 460, 180],
-    ];
-    plats.forEach(([x, y, w]) => block(x!, y!, w!, 26));
+    // Escadaria suave e variada por capítulo (todos os saltos têm altura <= 95px e vão curto)
+    const layout = getLevelLayout(n);
+    layout.plats.forEach(([x, y, w]) => block(x, y, w, 26));
 
     // Elementos cenográficos detalhados por fase
     if (n === 1) {
@@ -404,7 +636,19 @@ export class StoryScene extends Phaser.Scene {
     g.fillRect(660, 370, 12, 270);
     g.fillRect(600, 470, 12, 170);
 
-    // Placa no topo da torre
+    // Placa na base e no topo da torre
+    this.add
+      .text(500, 595, "⬆️ Suba para o Toboágua! 🏊", {
+        fontFamily: "Nunito, sans-serif",
+        fontSize: "13px",
+        fontStyle: "bold",
+        color: "#e0f2fe",
+        backgroundColor: "#0369a1cc",
+        padding: { x: 8, y: 4 },
+      })
+      .setOrigin(0.5)
+      .setDepth(6);
+
     this.add
       .text(760, 205, "🏊 ENTRADA DO TOBOÁGUA", {
         fontFamily: "Nunito, sans-serif",
@@ -474,6 +718,7 @@ export class StoryScene extends Phaser.Scene {
     if (this.isSliding || this.slideCooldown) return;
     this.isSliding = true;
     this.slideCooldown = true;
+    this.hasRiddenSlide = true;
 
     const p = this.player;
     const body = p.body as Phaser.Physics.Arcade.Body;
@@ -575,6 +820,20 @@ export class StoryScene extends Phaser.Scene {
     g.fillStyle(0x94a3b8);
     g.fillCircle(1460, 640, 10);
     g.fillCircle(1620, 640, 10);
+
+    // Sinalização acima do carro
+    const carBadge = this.add
+      .text(1530, 470, "💍 Carro do Pedido", {
+        fontFamily: "Nunito, sans-serif",
+        fontSize: "14px",
+        fontStyle: "bold",
+        color: "#fef08a",
+        backgroundColor: "#0f172acc",
+        padding: { x: 8, y: 4 },
+      })
+      .setOrigin(0.5)
+      .setDepth(7);
+    this.tweens.add({ targets: carBadge, y: 462, yoyo: true, repeat: -1, duration: 900, ease: "Sine.easeInOut" });
   }
 
   // Cenario Fase 5: Igreja Católica e Altar do Casamento
@@ -584,12 +843,17 @@ export class StoryScene extends Phaser.Scene {
     g.fillStyle(0x991b1b, 0.9);
     g.fillRect(1200, 634, 1900, 8);
 
-    // Bancos de madeira da igreja com convidados
+    // Bancos de madeira da igreja com convidados celebrando
     for (let bx = 1350; bx < 2900; bx += 220) {
       g.fillStyle(0x78350f);
       g.fillRoundedRect(bx, 580, 60, 50, 4);
       g.fillStyle(0x451a03);
       g.fillRect(bx + 10, 570, 40, 12);
+      // Silhuetas carismáticas de familiares nos bancos
+      g.fillStyle(0xfbbf24, 0.85);
+      g.fillCircle(bx + 20, 558, 9);
+      g.fillStyle(0xf472b6, 0.85);
+      g.fillCircle(bx + 42, 560, 9);
     }
 
     // Altar da igreja católica decorado
@@ -643,21 +907,66 @@ export class StoryScene extends Phaser.Scene {
     this.add.text(3050, 420, "🐠 Maragogi", { fontSize: "16px", fontStyle: "bold", color: "#67e8f9" }).setOrigin(0.5);
   }
 
-  // Cenario Fase 8: Construção da Casa Própria em Recife
+  // Cenario Fase 8: Construção Progressiva da Casa Própria em Recife
   buildHouseBuilding() {
-    const g = this.add.graphics().setDepth(4);
-    // Andaimes e paredes subindo
-    g.fillStyle(0xb45309);
-    for (let r = 0; r < 5; r++) {
-      for (let c = 0; c < 8; c++) {
-        g.fillRect(2800 + c * 38, 480 + r * 22, 34, 18);
+    this.houseStageG = this.add.graphics().setDepth(4);
+    this.houseStageLabel = this.add
+      .text(2950, 380, "📍 Terreno em Recife (0/4)", { fontSize: "15px", fontStyle: "bold", color: "#fde047" })
+      .setOrigin(0.5)
+      .setDepth(6);
+    this.updateHouseStage(0);
+  }
+
+  updateHouseStage(stage: number) {
+    if (!this.houseStageG) return;
+    const g = this.houseStageG;
+    g.clear();
+
+    // Base do terreno sempre visível
+    g.fillStyle(0x78350f, 0.7);
+    g.fillRect(2790, 632, 320, 10);
+
+    if (stage >= 1) {
+      // Alicerce e primeiras fileiras de tijolos
+      g.fillStyle(0x94a3b8);
+      g.fillRect(2795, 616, 310, 20);
+      g.fillStyle(0xb45309);
+      for (let r = 3; r < 5; r++) {
+        for (let c = 0; c < 8; c++) {
+          g.fillRect(2800 + c * 38, 480 + r * 22, 34, 18);
+        }
       }
+      this.houseStageLabel?.setText("🧱 Alicerce e Primeiras Paredes (1/4)");
     }
-    // Telhado de madeira
-    g.fillStyle(0x78350f);
-    g.fillTriangle(2780, 480, 2950, 400, 3120, 480);
-    // Placa do sonho
-    this.add.text(2950, 380, "🏡 Nosso Lar em Recife", { fontSize: "15px", fontStyle: "bold", color: "#fde047" }).setOrigin(0.5);
+    if (stage >= 2) {
+      // Paredes erguidas
+      g.fillStyle(0xb45309);
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 8; c++) {
+          g.fillRect(2800 + c * 38, 480 + r * 22, 34, 18);
+        }
+      }
+      this.houseStageLabel?.setText("🏗️ Paredes Erguidas! (2/4)");
+    }
+    if (stage >= 3) {
+      // Telhado colocado
+      g.fillStyle(0x78350f);
+      g.fillTriangle(2780, 480, 2950, 400, 3120, 480);
+      this.houseStageLabel?.setText("🏠 Telhado Pronto! (3/4)");
+    }
+    if (stage >= 4) {
+      // Porta, janelas iluminadas e casa finalizada
+      g.fillStyle(0xfef3c7);
+      g.fillRect(2800, 480, 300, 152);
+      g.fillStyle(0x78350f);
+      g.fillTriangle(2780, 480, 2950, 400, 3120, 480);
+      g.fillStyle(0x451a03);
+      g.fillRoundedRect(2925, 550, 50, 82, 4);
+      g.fillStyle(0xfde047, 0.9);
+      g.fillRoundedRect(2835, 515, 55, 55, 6);
+      g.fillRoundedRect(3010, 515, 55, 55, 6);
+      this.houseStageLabel?.setText("🏡 Nossa Casa Pronta em Recife!");
+    }
   }
 
   // Cenario Fase 10: Disney e o Castelo Encantado
@@ -721,28 +1030,28 @@ export class StoryScene extends Phaser.Scene {
       { id: `c${n}-4`, emoji: "🌟", title: "Conquista", desc: "Mais uma vitória construída juntos" },
     ];
 
-    // Posições perfeitamente alinhadas às plataformas acessíveis
-    const spots = [
-      [960, 290],   // Plataforma [860, 350]
-      [1750, 370],  // Plataforma [1660, 430]
-      [2280, 200],  // Plataforma [2180, 260] (topo da fase)
-      [3080, 290],  // Plataforma [2980, 350]
-    ];
+    const layout = getLevelLayout(n);
+    const spots = layout.collectibles;
+    this.totalItems = spots.length;
 
     spots.forEach(([x, y], i) => {
       const item = items[i] || items[0]!;
-      const glow = this.add.image(x!, y!, "orb").setBlendMode(Phaser.BlendModes.ADD).setDepth(15);
-      const em = this.add.text(x!, y!, item.emoji, { fontSize: "32px" }).setOrigin(0.5).setDepth(16);
-      const z = this.physics.add.image(x!, y!, "spark").setVisible(false);
+      const state = { x, y, collected: false, item };
+      this.collectibleStates.push(state);
+
+      const glow = this.add.image(x, y, "orb").setBlendMode(Phaser.BlendModes.ADD).setDepth(15);
+      const em = this.add.text(x, y, item.emoji, { fontSize: "32px" }).setOrigin(0.5).setDepth(16);
+      const z = this.physics.add.image(x, y, "spark").setVisible(false);
       (z.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
       z.setCircle(8).setScale(4);
 
-      this.tweens.add({ targets: [glow, em], y: y! - 12, yoyo: true, repeat: -1, duration: 1200, ease: "Sine.easeInOut" });
+      this.tweens.add({ targets: [glow, em], y: y - 12, yoyo: true, repeat: -1, duration: 1200, ease: "Sine.easeInOut" });
       this.tweens.add({ targets: glow, scale: 1.3, alpha: 0.7, yoyo: true, repeat: -1, duration: 800 });
 
       this.physics.add.overlap(this.player, z, () => {
         z.destroy();
-        this.burst(x!, y!, 0xffd27a, 24);
+        state.collected = true;
+        this.burst(x, y, 0xffd27a, 24);
         this.tweens.add({
           targets: [glow, em],
           scale: 2.2,
@@ -757,40 +1066,48 @@ export class StoryScene extends Phaser.Scene {
         this.collectedItems++;
         this.score += 100;
 
-        this.floatingText(x!, y! - 20, `+100  ${item.emoji} ${item.title}`, "#ffdf79");
+        if (n === 8) {
+          this.updateHouseStage(this.collectedItems);
+          this.burst(2950, 520, 0xfde047, 18);
+        }
+
+        this.floatingText(x, y - 20, `+100  ${item.emoji} ${item.title}`, "#ffdf79");
         this.bridge.emit({ type: "sfx", name: "collect" });
         this.bridge.emit({ type: "collect", item });
         this.hud();
       });
     });
 
-    const heartSpots = [
-      [450, 470],
-      [690, 380],
-      [1230, 380],
-      [1490, 460],
-      [1750, 580],
-      [2010, 280],
-      [2550, 290],
-      [3350, 400],
-    ];
+    const heartSpots = layout.hearts;
     this.heartsTotal = heartSpots.length;
 
     heartSpots.forEach(([x, y]) => {
-      const h = this.physics.add.image(x!, y!, "heart").setDepth(14);
+      const h = this.physics.add.image(x, y, "heart").setDepth(14);
       (h.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
-      this.tweens.add({ targets: h, y: y! - 8, yoyo: true, repeat: -1, duration: 700 + Math.random() * 300 });
+      this.tweens.add({ targets: h, y: y - 8, yoyo: true, repeat: -1, duration: 700 + Math.random() * 300 });
 
       this.physics.add.overlap(this.player, h, () => {
         h.destroy();
         this.hearts++;
         this.score += 25;
-        this.burst(x!, y!, 0xffc94a, 10);
-        this.floatingText(x!, y! - 15, "+25 💛", "#ffea79");
+        this.burst(x, y, 0xffc94a, 10);
+        this.floatingText(x, y - 15, "+25 💛", "#ffea79");
         this.bridge.emit({ type: "sfx", name: "heart" });
         this.hud();
       });
     });
+  }
+
+  onForceFinishChapter() {
+    if (this.done) return;
+    const dialogs = chapterDialogsData[this.chapterNumber];
+    if (dialogs?.final) {
+      if (this.danelle) this.danelle.setFlipX(this.player.x < this.danelle.x);
+      this.currentDialogId = "final";
+      this.bridge.emit({ type: "dialog", id: "final", lines: dialogs.final });
+    } else {
+      this.onDialogClosed("final");
+    }
   }
 
   onDialogClosed(id: string) {
@@ -804,7 +1121,7 @@ export class StoryScene extends Phaser.Scene {
     this.done = true;
     this.player.setVelocity(0, 0);
 
-    const targetX = this.danelle ? this.danelle.x - 48 : 2800;
+    const targetX = this.danelle ? this.danelle.x - 48 : this.chapterNumber === 4 ? 1530 : this.player.x;
     this.tweens.add({ targets: this.player, x: targetX, duration: 900, ease: "Sine.easeOut" });
 
     this.time.delayedCall(1000, () => {
@@ -812,7 +1129,7 @@ export class StoryScene extends Phaser.Scene {
       this.bridge.emit({ type: "sfx", name: "success" });
       if (sfxName !== "success") this.bridge.emit({ type: "sfx", name: sfxName });
 
-      const px = this.danelle ? this.danelle.x - 24 : this.player.x;
+      const px = this.danelle ? this.danelle.x - 24 : targetX;
       const py = this.danelle ? this.danelle.y - 60 : this.player.y - 60;
 
       for (let i = 0; i < 10; i++) {
@@ -830,6 +1147,8 @@ export class StoryScene extends Phaser.Scene {
         this.bridge.emit({
           type: "complete",
           chapter: this.chapterNumber,
+          collected: this.collectedItems,
+          total: this.totalItems,
           hearts: this.hearts,
           heartsTotal: this.heartsTotal,
           score: this.score + 500,
@@ -871,9 +1190,24 @@ export class StoryScene extends Phaser.Scene {
       this.prompt.setVisible(false);
     }
 
-    // Sincronizar HUD a cada 400ms
+    // Banner dinâmico de destinos na Fase 7 (Gramado -> Noronha -> Maragogi)
+    if (this.chapterNumber === 7 && !this.done) {
+      const zone = p.x < 1350 ? "Gramado" : p.x < 2500 ? "Noronha" : "Maragogi";
+      if (this.lastTripZone && this.lastTripZone !== zone) {
+        const msg =
+          zone === "Noronha"
+            ? "🏖️ Chegando em Fernando de Noronha!"
+            : zone === "Maragogi"
+              ? "🐠 Bem-vindos às águas de Maragogi!"
+              : "🌲 Serra Gaúcha: Gramado!";
+        this.floatingText(p.x, p.y - 65, msg, "#7dd3fc");
+      }
+      this.lastTripZone = zone;
+    }
+
+    // Sincronizar HUD a cada 250ms para barra de progresso suave
     this.hudSyncTimer += delta;
-    if (this.hudSyncTimer > 400) {
+    if (this.hudSyncTimer > 250) {
       this.hudSyncTimer = 0;
       this.hud();
     }
@@ -966,9 +1300,16 @@ export class StoryScene extends Phaser.Scene {
           this.currentDialogId = "mid";
           this.bridge.emit({ type: "dialog", id: "mid", lines: dialogs.mid });
         } else if (nearTarget && dialogs?.final) {
-          if (this.danelle) this.danelle.setFlipX(p.x < this.danelle.x);
-          this.currentDialogId = "final";
-          this.bridge.emit({ type: "dialog", id: "final", lines: dialogs.final });
+          const needMariana = (this.chapterNumber === 1 || this.chapterNumber === 2) && !this.talkedMariana;
+          const missingItems = Math.max(0, this.totalItems - this.collectedItems);
+          if (needMariana || missingItems > 0) {
+            p.setVelocity(0, 0);
+            this.bridge.emit({ type: "incomplete_prompt", missingItems, needMariana });
+          } else {
+            if (this.danelle) this.danelle.setFlipX(p.x < this.danelle.x);
+            this.currentDialogId = "final";
+            this.bridge.emit({ type: "dialog", id: "final", lines: dialogs.final });
+          }
         }
       }
     }
@@ -1130,30 +1471,20 @@ export class StoryScene extends Phaser.Scene {
 
   // Conclusão cinematográfica do Pedido de Noivado no Carro (Fase 4)
   onPhoneComplete() {
-    this.done = true;
     this.player.setVelocity(0, 0);
     this.floatingText(1530, 460, "💍 ELA DISSE SIM! MIL VEZES SIM!", "#fde047");
     this.burst(1530, 520, 0xff8fa3, 40);
     this.burst(1530, 520, 0xfde047, 40);
     this.bridge.emit({ type: "sfx", name: "success" });
 
-    this.time.delayedCall(1200, () => {
-      const heart = this.add.image(1530, 500, "heart").setScale(0).setDepth(50);
-      this.tweens.add({ targets: heart, scale: 3.8, y: 400, duration: 1500, ease: "Back.easeOut" });
-      this.cameras.main.zoomTo(1.4, 2000, "Sine.easeInOut");
-    });
-
-    this.time.delayedCall(3800, () => {
-      this.cameras.main.fadeOut(1000, 11, 28, 65);
-      this.time.delayedCall(1100, () => {
-        this.bridge.emit({
-          type: "complete",
-          chapter: 4,
-          hearts: this.hearts,
-          heartsTotal: this.heartsTotal,
-          score: this.score + 500,
-        });
+    const dialogs = chapterDialogsData[4];
+    if (dialogs?.final) {
+      this.time.delayedCall(700, () => {
+        this.currentDialogId = "final";
+        this.bridge.emit({ type: "dialog", id: "final", lines: dialogs.final });
       });
-    });
+    } else {
+      this.onDialogClosed("final");
+    }
   }
 }

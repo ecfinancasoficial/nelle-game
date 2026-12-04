@@ -10,6 +10,30 @@ export const names = {
   youngest: "Daniel",
 };
 
+export type CharacterProfile = {
+  avatar: string;
+  badgeClass: string;
+};
+
+export const characterProfiles: Record<string, CharacterProfile> = {
+  Narrador: { avatar: "📖", badgeClass: "bg-amber-500/20 border-amber-400/50 text-amber-200" },
+  Eduardo: { avatar: "💙", badgeClass: "bg-sky-500/25 border-sky-400/60 text-sky-200" },
+  Danelle: { avatar: "💛", badgeClass: "bg-amber-400/25 border-gold text-amber-100" },
+  Mariana: { avatar: "💖", badgeClass: "bg-pink-500/25 border-pink-400/60 text-pink-200" },
+  Davi: { avatar: "🧢", badgeClass: "bg-emerald-500/25 border-emerald-400/60 text-emerald-200" },
+  Miguel: { avatar: "⚽", badgeClass: "bg-blue-500/25 border-blue-400/60 text-blue-200" },
+  Daniel: { avatar: "🌟", badgeClass: "bg-yellow-400/25 border-yellow-300/60 text-yellow-100" },
+};
+
+export const chapterHints: Record<number, string> = {
+  1: "Dica: Use ◀ ▶ (A/D) para andar, Shift para correr e aperte Pular 2x no ar para Salto Duplo!",
+  3: "Dica: Suba a escada da torre azul à frente para descer no Toboágua! 🏊",
+  4: "Dica: Recolha as lembranças pelas plataformas e vá até o carro para enviar o pedido 💍",
+  7: "Dica: Avance pelo cenário para visitar Gramado, Fernando de Noronha e Maragogi!",
+  8: "Dica: Cada lembrança coletada ajuda a erguer uma nova parte da nossa casa em Recife! 🧱",
+  10: "Dica mágica: Clique ou toque no céu para estourar fogos de artifício sobre o castelo! 🎆",
+};
+
 export type Memory = {
   id: string;
   chapter: number;
@@ -591,5 +615,5 @@ export const medals: Record<string, { title: string; desc: string }> = {
   "c12-joaopessoa": { title: "Fé e Oração", desc: "Caminhou em João Pessoa e foi à missa em família" },
   "c13-rotina": { title: "Grandes Felicidades", desc: "Descobriu a alegria nos dias simples da família" },
   "c14-continua": { title: "Uma Vida de Amor e Fé", desc: "Concluiu a história e uniu os cinco corações" },
-  "c-coracoes": { title: "Corações de Ouro", desc: "Coletou corações e memórias por toda a jornada" },
+  "c-coracoes": { title: "Corações de Ouro", desc: "Coletou todos os corações dourados de uma fase" },
 };

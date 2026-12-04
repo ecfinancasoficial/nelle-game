@@ -200,6 +200,8 @@ class AudioEngine {
       [146.83, 220, 293.66, 440].forEach((f) => this.tone(f, 0.6, "sawtooth", 0.12));
     } else if (name === "chime") {
       [523, 659, 783, 1046].forEach((f, i) => this.tone(f, 1.2, "sine", 0.1, undefined, i * 0.1));
+    } else if (name === "blip") {
+      this.tone(740, 0.06, "sine", 0.05);
     } else if (name === "success") {
       [587, 740, 880, 1175, 1480].forEach((f, i) => this.tone(f, 0.8, "sine", 0.12, undefined, i * 0.12));
     }
