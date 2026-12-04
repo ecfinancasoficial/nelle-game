@@ -2,9 +2,10 @@ import { openInstallPrompt } from "@/components/InstallPrompt";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { audio } from "./audio";
 import type { Bridge, GameEvent, Line, CollectItem } from "./bridge";
-import { albumMemories, chapters, endingMessage, medals, names, type Memory } from "./content";
+import { albumMemories, chapters, endingMessage, medals, names, secretUnlockText, type Memory } from "./content";
 import { addUnique, defaultSave, loadSave, writeSave, type Save } from "./save";
 import { PhaserStage } from "./PhaserStage";
+import { canPlayChapter, registerSecretTap, SECRET_TAP_COUNT, unlockAllChapters } from "./secretUnlock";
 
 type Screen = "title" | "chapters" | "gallery" | "settings" | "play" | "complete";
 
@@ -28,6 +29,12 @@ export function GameApp() {
   const [showPhoneMinigame, setShowPhoneMinigame] = useState(false);
   const [result, setResult] = useState<{ chapter: number; score: number; newMedals: string[]; memoryTitle?: string } | null>(null);
   const [paused, setPaused] = useState(false);
+  const [secretRevealed, setSecretRevealed] = useState(false);
+  const secretTaps = useRef({ count: 0, lastTap: 0 });
+
+  useEffect(() => {
+    secretTaps.current = { count: 0, lastTap: 0 };
+  }, [screen]);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -164,7 +171,7 @@ export function GameApp() {
     setCurrentChapter(chapNum);
     startChapterMusic(chapNum);
     if (fresh) {
-      update(() => ({ ...defaultSave(), started: true, volume: save.volume, muted: save.muted }));
+      update(() => ({ ...defaultSave(), started: true, volume: save.volume, muted: save.muted, allChaptersUnlocked: save.allChaptersUnlocked }));
     } else {
       update((s) => ({ ...s, started: true }));
     }
@@ -176,6 +183,15 @@ export function GameApp() {
   };
 
   const click = () => audio.sfx("heart");
+
+  const tapTitleHeart = () => {
+    secretTaps.current = registerSecretTap(secretTaps.current, Date.now());
+    if (secretTaps.current.count < SECRET_TAP_COUNT) return;
+    secretTaps.current = { count: 0, lastTap: 0 };
+    update(unlockAllChapters);
+    audio.sfx("success");
+    setSecretRevealed(true);
+  };
 
   if (screen === "play")
     return (
@@ -302,6 +318,7 @@ export function GameApp() {
       <div className="relative w-full max-w-2xl text-center z-10 py-6">
         {screen === "title" && (
           <div className="animate-in fade-in duration-1000">
+            <MenuBtn icon ariaLabel="Coração da Nossa História" onClick={tapTitleHeart}>💛</MenuBtn>
             <div className="text-gold tracking-[0.35em] text-xs md:text-sm uppercase font-semibold">
               {names.hero} & {names.heroine}
             </div>
@@ -374,7 +391,7 @@ export function GameApp() {
           <Panel title="Capítulos da Nossa Vida" back={() => setScreen("title")}>
             <div className="grid gap-3 w-full">
               {chapters.map((c) => {
-                const open = c.n <= save.unlocked;
+                const open = canPlayChapter(save, c.n);
                 return (
                   <button
                     key={c.n}
@@ -452,6 +469,20 @@ export function GameApp() {
               })}
             </div>
           </Panel>
+        )}
+
+        {secretRevealed && (
+          <div role="dialog" aria-modal="true" aria-labelledby="secret-title" className="fixed inset-0 bg-night/85 backdrop-blur-md flex items-center justify-center p-4 z-50">
+            <div className="glass max-w-md w-full rounded-lg p-6 text-center border border-gold shadow-2xl motion-safe:animate-in motion-safe:zoom-in-95">
+              <div className="text-5xl mb-3" aria-hidden="true">💛</div>
+              <h2 id="secret-title" className="font-display text-2xl font-bold text-gold">{secretUnlockText.title}</h2>
+              <p className="mt-3 text-foreground">{secretUnlockText.message}</p>
+              <div className="mt-6 flex flex-col items-center gap-3">
+                <MenuBtn primary onClick={() => { setSecretRevealed(false); setScreen("chapters"); }}>{secretUnlockText.action}</MenuBtn>
+                <MenuBtn onClick={() => setSecretRevealed(false)}>{secretUnlockText.close}</MenuBtn>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Modal de Leitura Detalhada da Lembrança */}
@@ -842,11 +873,12 @@ function Progress({ save }: { save: Save }) {
   );
 }
 
-function MenuBtn({ children, onClick, primary }: { children: React.ReactNode; onClick: () => void; primary?: boolean }) {
+function MenuBtn({ children, onClick, primary, icon, ariaLabel }: { children: React.ReactNode; onClick: () => void; primary?: boolean; icon?: boolean; ariaLabel?: string }) {
   return (
     <button
       onClick={onClick}
-      className={`w-72 max-w-full rounded-full px-6 py-3 font-display text-base md:text-lg transition-transform hover:scale-105 active:scale-95 shadow-md border ${
+      aria-label={ariaLabel}
+      className={icon ? "inline-flex items-center justify-center w-12 h-12 text-3xl text-gold rounded-full touch-manipulation select-none transition-transform hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-gold" : `w-72 max-w-full rounded-full px-6 py-3 font-display text-base md:text-lg transition-transform hover:scale-105 active:scale-95 shadow-md border ${
         primary ? "bg-gold text-night font-bold shadow-gold border-gold" : "glass border-gold/30 hover:border-gold/60 text-foreground"
       }`}
     >

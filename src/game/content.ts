@@ -1,6 +1,13 @@
 // Conteúdo narrativo oficial do jogo "NOSSA HISTÓRIA - Eduardo e Danelle"
 // Baseado na história real da família.
 
+export const secretUnlockText = {
+  title: "Segredo desbloqueado!",
+  message: "Todos os 14 capítulos estão liberados com amor ❤️",
+  action: "Escolher uma fase",
+  close: "Voltar ao menu",
+};
+
 export const names = {
   hero: "Eduardo",
   heroine: "Danelle",
