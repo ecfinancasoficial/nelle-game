@@ -1,4 +1,5 @@
 # Nossa História – Roadmap
+- [x] Clima temático otimizado: fogos Disney/montanha-russa, pétalas, folhas e estrelas cadentes; verificados PC/celular e movimento reduzido
 - [x] Segredo de cinco toques no coração: acesso salvo aos 14 capítulos sem alterar conquistas; verificado PC/celular
 - [x] Pacote de interações: montanha-russa Disney, foto no álbum e ambientes vivos nos 14 capítulos; verificados PC/celular
 - [x] Qualidade visual 2.5D: relevo, iluminação, profundidade e verificação em PC/celular

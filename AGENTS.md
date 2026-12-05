@@ -40,3 +40,4 @@ use the editor.
 - Home share-image metadata derives its absolute public URL from a CDN asset pointer; this keeps both social tags aligned with the stored image.
 - Environment interactions live in `scenes/interactions.ts` with browser-safe rules in `interactionRules.ts`; rides suspend and restore actors' physics, and rewards are granted once per scene to prevent repeat farming.
 - Secret chapter access is a separate save flag governed by browser-safe `secretUnlock.ts` rules; never change earned progress, memories or medals when unlocking access.
+- Ambient effects live in `scenes/weather.ts` as bounded camera-local emitters using scene palette tokens; pause with dialogs, respect reduced motion, and never change rewards or physics.

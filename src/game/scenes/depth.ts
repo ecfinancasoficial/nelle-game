@@ -14,7 +14,7 @@ export function scenePalette() {
     const p = ctx.getImageData(0, 0, 1, 1).data;
     return ((p[0] ?? 0) << 16) | ((p[1] ?? 0) << 8) | (p[2] ?? 0);
   };
-  return { shadow: color("--scene-shadow"), rim: color("--scene-rim"), foliage: color("--scene-foliage"), distant: color("--scene-distant"), middle: color("--scene-middle"), near: color("--scene-near"), wall: color("--scene-wall"), window: color("--scene-window") };
+  return { shadow: color("--scene-shadow"), rim: color("--scene-rim"), foliage: color("--scene-foliage"), distant: color("--scene-distant"), middle: color("--scene-middle"), near: color("--scene-near"), wall: color("--scene-wall"), window: color("--scene-window"), petal: color("--scene-weather-petal"), leaf: color("--scene-weather-leaf"), rose: color("--scene-weather-rose"), aqua: color("--scene-weather-aqua") };
 }
 
 export type ScenePalette = ReturnType<typeof scenePalette>;

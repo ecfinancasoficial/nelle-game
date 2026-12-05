@@ -4,6 +4,7 @@ import { chapters, chapterDialogsData, chapterCollectibles, chapterHints, type C
 import { makeTextures } from "./textures";
 import { bevelPlatform, buildDepthLandscape, characterShadowRig, scenePalette, type ScenePalette } from "./depth";
 import { EnvironmentInteractions } from "./interactions";
+import { ChapterWeather } from "./weather";
 
 const W = 3800;
 const H = 720;
@@ -242,6 +243,7 @@ export class StoryScene extends Phaser.Scene {
   visualPalette?: ScenePalette;
   updateDepth: (() => void) | undefined;
   interactions?: EnvironmentInteractions;
+  weather: ChapterWeather | undefined;
 
   constructor() {
     super("StoryScene");
@@ -269,6 +271,7 @@ export class StoryScene extends Phaser.Scene {
     this.jumpsLeft = 2;
     this.hudSyncTimer = 0;
     this.updateDepth = undefined;
+    this.weather = undefined;
   }
 
   create() {
@@ -1176,6 +1179,7 @@ export class StoryScene extends Phaser.Scene {
     const body = p.body as Phaser.Physics.Arcade.Body;
 
     this.interactions?.update(delta, this.bridge.blocked());
+    this.weather?.update(delta, this.bridge.blocked(), this.interactions?.busy ?? false);
     if (this.isSliding || this.interactions?.busy) return;
 
     if (p.y > H + 60) {
@@ -1400,38 +1404,8 @@ export class StoryScene extends Phaser.Scene {
 
   // Efeitos climáticos e ambientais sutis por fase
   createWeatherEffects() {
-    const n = this.chapterNumber;
-    if (n === 1) {
-      // Confetes da festa familiar
-      this.add
-        .particles(0, 0, "confetti", {
-          x: { min: 0, max: W },
-          y: -20,
-          lifespan: 5500,
-          speedY: { min: 35, max: 80 },
-          speedX: { min: -15, max: 25 },
-          scale: { start: 0.8, end: 0.3 },
-          rotate: { min: 0, max: 360 },
-          frequency: 300,
-          alpha: { start: 0.7, end: 0.2 },
-        })
-        .setDepth(12);
-    } else if (n === 7) {
-      // Folhas de outono caindo suavemente em Gramado
-      this.add
-        .particles(0, 0, "leaf", {
-          x: { min: 650, max: 1050 },
-          y: 340,
-          lifespan: 4500,
-          speedY: { min: 30, max: 65 },
-          speedX: { min: -15, max: 20 },
-          scale: { start: 0.9, end: 0.5 },
-          rotate: { min: 0, max: 360 },
-          frequency: 450,
-          alpha: { start: 0.85, end: 0.2 },
-        })
-        .setDepth(12);
-    } else if (n === 12) {
+    this.weather = new ChapterWeather(this);
+    if (this.chapterNumber === 12) {
       // Ondas do mar com espuma na orla de João Pessoa
       for (let wx = 200; wx < W; wx += 350) {
         const foam = this.add.image(wx, 638, "wave_foam").setScale(1.2).setDepth(6).setAlpha(0.7);
@@ -1445,21 +1419,6 @@ export class StoryScene extends Phaser.Scene {
           ease: "Sine.easeInOut",
         });
       }
-    } else if (n === 14) {
-      // Partículas de luz celestial e esperança no pôr do sol
-      this.add
-        .particles(0, 0, "spark", {
-          x: { min: 0, max: W },
-          y: { min: 420, max: 640 },
-          lifespan: 3200,
-          speedY: { min: -40, max: -80 },
-          speedX: { min: -10, max: 15 },
-          scale: { start: 1, end: 0 },
-          tint: 0xfde047,
-          blendMode: "ADD",
-          frequency: 200,
-        })
-        .setDepth(12);
     }
   }
 

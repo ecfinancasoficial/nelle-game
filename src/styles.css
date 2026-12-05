@@ -83,6 +83,10 @@
   --scene-window: oklch(0.89 0.11 80);
   --scene-character-light: oklch(0.97 0.04 85 / 42%);
   --scene-character-shade: oklch(0.19 0.035 265 / 42%);
+  --scene-weather-petal: oklch(0.86 0.10 5);
+  --scene-weather-leaf: oklch(0.72 0.13 135);
+  --scene-weather-rose: oklch(0.72 0.17 15);
+  --scene-weather-aqua: oklch(0.82 0.10 195);
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.129 0.042 264.695);
