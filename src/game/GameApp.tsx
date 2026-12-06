@@ -1,11 +1,13 @@
 import { openInstallPrompt } from "@/components/InstallPrompt";
+import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { audio } from "./audio";
 import type { Bridge, GameEvent, Line, CollectItem, HudProgressItem } from "./bridge";
-import { albumMemories, chapters, chapterCollectibles, characterProfiles, endingMessage, medals, names, secretUnlockText, type Memory } from "./content";
+import { albumMemories, albumPhotoText, chapters, chapterCollectibles, characterProfiles, endingMessage, medals, names, secretUnlockText, type Memory } from "./content";
 import { addUnique, defaultSave, loadSave, writeSave, type Save } from "./save";
 import { PhaserStage } from "./PhaserStage";
 import { canPlayChapter, registerSecretTap, SECRET_TAP_COUNT, unlockAllChapters } from "./secretUnlock";
+import { MemoryPhoto } from "./MemoryPhoto";
 
 type Screen = "title" | "chapters" | "gallery" | "settings" | "play" | "complete";
 
@@ -707,6 +709,7 @@ export function GameApp() {
 
           return (
             <Panel title="Nosso Álbum de Memórias" back={() => setScreen("title")}>
+              <p className="w-full text-left text-xs text-muted-foreground mb-4">{albumPhotoText.privacy}</p>
               <div className="flex flex-wrap items-center justify-between gap-2 w-full mb-2 text-xs text-muted-foreground">
                 <span>Toque em qualquer capítulo desbloqueado para ver os detalhes e lembranças.</span>
                 <span className="text-gold font-semibold">
@@ -719,17 +722,14 @@ export function GameApp() {
                   const itemsForChap = chapterCollectibles[m.chapter] || [];
                   const gotItemsCount = itemsForChap.filter((c) => save.memories.includes(c.id)).length;
                   return (
-                    <button
-                      key={m.id}
+                    <div key={m.id} className="glass rounded-lg p-4 border border-gold/30">
+                    <MemoryPhoto id={m.id} title={m.title} fallback={m.id === "ride-disney" ? save.ridePhoto : undefined} />
+                    <Button
+                      variant="ghost"
                       disabled={!got}
                       onClick={() => got && setSelectedMemory(m)}
-                      className={`glass rounded-2xl p-4 text-left border transition ${
-                        got ? "border-gold/40 hover:border-gold hover:scale-[1.02] cursor-pointer" : "opacity-40 border-transparent cursor-not-allowed"
-                      }`}
+                      className="block w-full h-auto whitespace-normal p-0 mt-2 text-left hover:bg-transparent"
                     >
-                      {m.id === "ride-disney" && save.ridePhoto && (
-                        <img src={save.ridePhoto} alt="Família na montanha-russa do jogo" className="w-full aspect-video object-cover rounded-lg mb-3" />
-                      )}
                       <div className="flex items-center justify-between">
                         <span className="text-3xl">{got ? m.emoji : "❔"}</span>
                         <div className="flex items-center gap-1.5">
@@ -744,7 +744,8 @@ export function GameApp() {
                       <div className="font-display font-bold mt-2 text-foreground">{got ? m.title : "Lembrança Bloqueada"}</div>
                       <div className="text-xs text-gold">{got ? m.subtitle : "Conclua a fase"}</div>
                       {got && <p className="text-xs text-muted-foreground mt-2 leading-relaxed line-clamp-2">{m.text}</p>}
-                    </button>
+                    </Button>
+                    </div>
                   );
                 })}
               </div>
@@ -792,7 +793,7 @@ export function GameApp() {
           <div className="fixed inset-0 bg-night/85 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-in fade-in">
             <div className="glass max-w-lg w-full rounded-3xl p-6 text-center border-2 border-gold shadow-2xl animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
               <div className="text-5xl mb-2">{selectedMemory.emoji}</div>
-              {selectedMemory.id === "ride-disney" && save.ridePhoto && <img src={save.ridePhoto} alt="Foto da aventura na montanha-russa" className="w-full aspect-video object-cover rounded-lg mb-3" />}
+              <MemoryPhoto key={selectedMemory.id} id={selectedMemory.id} title={selectedMemory.title} fallback={selectedMemory.id === "ride-disney" ? save.ridePhoto : undefined} />
               {selectedMemory.year && (
                 <span className="text-xs px-3 py-1 rounded-full bg-gold/20 text-gold font-bold uppercase tracking-wider">
                   {selectedMemory.year}

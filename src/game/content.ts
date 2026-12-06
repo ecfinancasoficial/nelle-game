@@ -8,6 +8,20 @@ export const secretUnlockText = {
   close: "Voltar ao menu",
 };
 
+export const albumPhotoText = {
+  privacy: "Fotos privadas, salvas apenas neste aparelho e disponíveis sem internet. Não são enviadas nem sincronizadas. Limpar os dados do navegador apaga as fotos.",
+  add: "Adicionar foto real",
+  replace: "Trocar foto real",
+  remove: "Remover foto real",
+  confirm: "Remover esta foto?",
+  cancel: "Cancelar",
+  saved: "Foto salva neste aparelho.",
+  removed: "Foto removida.",
+  saving: "Salvando foto…",
+  error: "Não foi possível salvar a foto. Verifique o espaço livre e tente novamente.",
+  loadError: "Não foi possível carregar a foto neste aparelho.",
+};
+
 export const names = {
   hero: "Eduardo",
   heroine: "Danelle",

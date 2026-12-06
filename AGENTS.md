@@ -42,3 +42,4 @@ use the editor.
 - Environment interactions live in `scenes/interactions.ts` with browser-safe rules in `interactionRules.ts`; rides suspend and restore actors' physics, and rewards are granted once per scene to prevent repeat farming.
 - Secret chapter access is a separate save flag governed by browser-safe `secretUnlock.ts` rules; never change earned progress, memories or medals when unlocking access.
 - Ambient effects live in `scenes/weather.ts` as bounded camera-local emitters using scene palette tokens; pause with dialogs, respect reduced motion, and never change rewards or physics.
+- Personal album photos use browser IndexedDB blobs through `albumPhotos.ts`, separately from the game save, so offline photos do not consume localStorage quota or change earned progress; upload controls never send photos to a service.
