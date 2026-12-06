@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import appleIcon from "../assets/nossa-historia-apple.png.asset.json";
 import { InstallPrompt } from "../components/InstallPrompt";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { registerGameOffline } from "../lib/offline";
 
 function NotFoundComponent() {
   return (
@@ -130,6 +131,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => {
+    void registerGameOffline().catch(() => {
+      // Offline setup is optional; storage/browser restrictions cannot stop the game.
+    });
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

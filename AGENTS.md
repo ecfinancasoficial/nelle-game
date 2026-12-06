@@ -35,7 +35,8 @@ use the editor.
 - Phaser is dynamically imported in `PhaserStage` (route is `ssr:false`); scenes talk to React only via the `Bridge` events, React owns menus/dialog/save.
 - Use Phaser ease names like "Sine.easeInOut" ("Sine.inOut" throws at runtime).
 - Dev-only `window.__game` exposes the Phaser game for scripted checks.
-- Installability is manifest-only (public/manifest.webmanifest + InstallPrompt in __root); no service worker, to keep previews fresh.
+- Offline support uses vite-plugin-pwa generateSW in dist/client and only src/lib/offline.ts registers it after hydration; policy guards unregister the app worker in development/preview/frames and with ?sw=off, so previews stay fresh. Keep the installed manifest's start_url unchanged.
+- Precache all game chunks and pointer-backed icons; use NetworkFirst HTML without an index.html fallback and warm the start page after activation, because TanStack Start serves SSR HTML and Phaser loads dynamically.
 - App icons use CDN asset pointers in the manifest, install dialog, and Apple head link; keep only the small favicon in public so media stays externalized and browser icon discovery works.
 - Home share-image metadata derives its absolute public URL from a CDN asset pointer; this keeps both social tags aligned with the stored image.
 - Environment interactions live in `scenes/interactions.ts` with browser-safe rules in `interactionRules.ts`; rides suspend and restore actors' physics, and rewards are granted once per scene to prevent repeat farming.

@@ -1,4 +1,6 @@
 # Nossa História – Roadmap
+- [x] Preparar uso off-line: pré-cache de todas as fases/ícones, abertura inicial guardada e proteção da prévia; testes e jogo na prévia verificados
+- [ ] Confirmar abertura sem internet no app instalado — depende de publicar a atualização para gerar e disponibilizar sw.js
 - [x] Clima temático otimizado: fogos Disney/montanha-russa, pétalas, folhas e estrelas cadentes; verificados PC/celular e movimento reduzido
 - [x] Segredo de cinco toques no coração: acesso salvo aos 14 capítulos sem alterar conquistas; verificado PC/celular
 - [x] Pacote de interações: montanha-russa Disney, foto no álbum e ambientes vivos nos 14 capítulos; verificados PC/celular
