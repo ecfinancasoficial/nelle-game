@@ -5,6 +5,8 @@ import { makeTextures } from "./textures";
 import { bevelPlatform, buildDepthLandscape, characterShadowRig, scenePalette, type ScenePalette } from "./depth";
 import { EnvironmentInteractions } from "./interactions";
 import { ChapterWeather } from "./weather";
+import { atTogetherDestination, canSwitchCharacter, isTogetherChapter, otherCharacter, type PlayableCharacter } from "../companionRules";
+import { companionText } from "../content";
 
 const W = 3800;
 const H = 720;
@@ -202,8 +204,15 @@ export class StoryScene extends Phaser.Scene {
   chapterData!: Chapter;
 
   player!: Phaser.Physics.Arcade.Sprite;
-  danelle?: Phaser.Physics.Arcade.Sprite;
-  mariana?: Phaser.Physics.Arcade.Sprite;
+  danelle: Phaser.Physics.Arcade.Sprite | undefined;
+  eduardo: Phaser.Physics.Arcade.Sprite | undefined;
+  controlledCharacter: PlayableCharacter = "eduardo";
+  switchQueued = false;
+  switchCooldown = 0;
+  destinationX = 3300;
+  companionTrail: { x: number; y: number; time: number; grounded: boolean }[] = [];
+  trailTimer = 0;
+  mariana: Phaser.Physics.Arcade.Sprite | undefined;
   familyNPCs: Phaser.Physics.Arcade.Sprite[] = [];
 
   keys!: Record<"LEFT" | "RIGHT" | "UP" | "A" | "D" | "W" | "SPACE" | "E" | "ENTER" | "SHIFT", Phaser.Input.Keyboard.Key>;
@@ -252,12 +261,24 @@ export class StoryScene extends Phaser.Scene {
   init(data?: { chapter?: number }) {
     this.chapterNumber = data?.chapter || (this.registry.get("activeChapter") as number) || 1;
     const found = chapters.find((c) => c.n === this.chapterNumber);
-    this.chapterData = found || chapters[0]!;
+    const chapter = found || chapters[0];
+    if (!chapter) throw new Error("Nenhum capítulo disponível");
+    this.chapterData = chapter;
+    this.controlledCharacter = "eduardo";
+    this.switchQueued = false;
+    this.switchCooldown = 0;
+    this.destinationX = this.chapterNumber === 2 ? 2600 : 3300;
+    this.companionTrail = [];
+    this.trailTimer = 0;
+    this.danelle = undefined;
+    this.eduardo = undefined;
+    this.mariana = undefined;
     this.collectedItems = 0;
     this.hearts = 0;
     this.score = 0;
     this.done = false;
     this.talkedMariana = false;
+    this.currentDialogId = "";
     this.hasRiddenSlide = false;
     this.isSliding = false;
     this.slideCooldown = false;
@@ -335,11 +356,16 @@ export class StoryScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, W, H).startFollow(this.player, true, 0.08, 0.08, 0, 80);
     this.cameras.main.fadeIn(1000, 10, 25, 60);
 
+    this.game.events.on("switchCharacter", this.queueCharacterSwitch, this);
+    this.events.once("shutdown", () => this.game.events.off("switchCharacter", this.queueCharacterSwitch, this));
+
     // Teclado
-    const kb = this.input.keyboard!;
+    const kb = this.input.keyboard;
+    if (!kb) return;
     this.keys = kb.addKeys("LEFT,RIGHT,UP,A,D,W,SPACE,E,ENTER,SHIFT") as typeof this.keys;
     kb.on("keydown", (ev: KeyboardEvent) => {
       if (this.bridge.blocked() || ev.repeat) return;
+      if (["t", "T", "c", "C"].includes(ev.key)) this.queueCharacterSwitch();
       if (["e", "E", "Enter"].includes(ev.key)) this.actQ = true;
       if ([" ", "ArrowUp", "w", "W"].includes(ev.key)) this.jumpQ = true;
     });
@@ -368,7 +394,7 @@ export class StoryScene extends Phaser.Scene {
     }
     if (n === 3) {
       if (!this.hasRiddenSlide && px < 1400) return chapterHints[3];
-      return "Agora explore as piscinas, colete as lembranças e encontre Danelle!";
+      return companionText.waterparkHint;
     }
     return chapterHints[n];
   }
@@ -381,7 +407,7 @@ export class StoryScene extends Phaser.Scene {
   } {
     const n = this.chapterNumber;
     const px = this.player ? this.player.x : 140;
-    const endX = n === 4 ? 1530 : this.danelle ? this.danelle.x : 3300;
+    const endX = isTogetherChapter(n) ? this.destinationX : n === 4 ? 1530 : this.danelle ? this.danelle.x : 3300;
     let targetX = endX;
     let objective = this.chapterData.objective;
     let specialTarget: { x: number; emoji: string; label: string } | null = null;
@@ -413,6 +439,9 @@ export class StoryScene extends Phaser.Scene {
     } else if (n === 4) {
       objective = "Vá até o carro e envie o pedido pelo celular 💍";
       targetX = 1530;
+    } else if (isTogetherChapter(n)) {
+      objective = companionText.destination;
+      targetX = this.destinationX;
     } else if (this.danelle) {
       objective = "Vá ao encontro de Danelle!";
       targetX = this.danelle.x;
@@ -437,6 +466,8 @@ export class StoryScene extends Phaser.Scene {
       progressItems: this.collectibleStates.map((c) => ({ x: c.x, collected: c.collected, emoji: c.item.emoji })),
       specialTarget,
       hint: this.getCurrentHint(),
+      character: this.controlledCharacter,
+      canSwitch: this.switchAllowed,
     });
   }
 
@@ -463,6 +494,82 @@ export class StoryScene extends Phaser.Scene {
     });
   }
 
+  get companion(): Phaser.Physics.Arcade.Sprite | undefined {
+    if (!isTogetherChapter(this.chapterNumber)) return undefined;
+    return this.controlledCharacter === "eduardo" ? this.danelle : this.eduardo;
+  }
+
+  get switchAllowed(): boolean {
+    return !!this.companion && canSwitchCharacter(this.chapterNumber, this.bridge.blocked(), this.isSliding || !!this.interactions?.busy, this.done || this.currentDialogId === "final");
+  }
+
+  getCoupleActors(): Phaser.Physics.Arcade.Sprite[] {
+    return [this.eduardo, this.danelle].filter((actor): actor is Phaser.Physics.Arcade.Sprite => !!actor);
+  }
+
+  queueCharacterSwitch() {
+    if (this.switchAllowed) this.switchQueued = true;
+  }
+
+  switchCharacter() {
+    const next = this.companion;
+    if (!next || !this.switchAllowed || this.switchCooldown > 0) return;
+    this.player.setVelocityX(0).setAngle(0).setScale(1);
+    this.player = next;
+    this.controlledCharacter = otherCharacter(this.controlledCharacter);
+    this.switchCooldown = 450;
+    this.jumpBufferTimer = this.coyoteTimer = 0;
+    this.jumpQ = this.actQ = false;
+    this.jumpPrev = this.actPrev = true;
+    this.companionTrail = [];
+    this.cameras.main.startFollow(next, true, 0.08, 0.08, 0, 80);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && this.visualPalette) this.burst(next.x, next.y - 30, this.visualPalette.rim, 8);
+    this.bridge.emit({ type: "sfx", name: "heart" });
+    this.hud();
+  }
+
+  followCompanion(delta: number) {
+    const partner = this.companion;
+    const leaderBody = this.player.body as Phaser.Physics.Arcade.Body;
+    if (!partner || !partner.body || !partner.body.enable) return;
+    const body = partner.body as Phaser.Physics.Arcade.Body;
+    this.trailTimer += delta;
+    if (this.trailTimer >= 65) {
+      this.trailTimer = 0;
+      this.companionTrail.push({ x: this.player.x, y: this.player.y, time: this.time.now, grounded: leaderBody.blocked.down });
+    }
+    while (this.companionTrail.length > 1 && (this.companionTrail[1]?.time ?? this.time.now) < this.time.now - 260) this.companionTrail.shift();
+    const target = this.companionTrail[0];
+    if (!target) return;
+    const distance = target.x - partner.x;
+    // A safe catch-up avoids stranded companions without moving the leader or granting items.
+    if ((Math.abs(distance) > 520 || partner.y > H + 60) && target.grounded) {
+      body.reset(target.x - (this.player.flipX ? -55 : 55), target.y);
+      partner.setVelocity(0, 0);
+      return;
+    }
+    const moving = Math.abs(distance) > 38;
+    partner.setVelocityX(moving ? Math.sign(distance) * Math.min(SPEED * RUN, Math.max(SPEED, Math.abs(distance) * 3)) : 0);
+    if (moving) partner.setFlipX(distance < 0);
+    if (body.blocked.down && (target.y < partner.y - 45 || (moving && (body.blocked.left || body.blocked.right)))) partner.setVelocityY(-JUMP);
+    partner.setAngle(body.blocked.down && moving ? Math.sin(this.time.now / 75) * 4 : 0);
+    partner.scaleX += (1 - partner.scaleX) * 0.2;
+    partner.scaleY += (1 - partner.scaleY) * 0.2;
+  }
+
+  prepareFinale() {
+    const partner = this.companion;
+    if (partner) {
+      const leaderBody = this.player.body as Phaser.Physics.Arcade.Body;
+      const partnerBody = partner.body as Phaser.Physics.Arcade.Body;
+      leaderBody.reset(this.destinationX - 24, 590);
+      partnerBody.reset(this.destinationX + 24, 590);
+      this.player.setVelocity(0).setFlipX(false).setAngle(0);
+      partner.setVelocity(0).setFlipX(true).setAngle(0);
+      this.companionTrail = [];
+    } else if (this.danelle) this.danelle.setFlipX(this.player.x < this.danelle.x);
+  }
+
   spawnCharacters(solids: Phaser.Physics.Arcade.StaticGroup) {
     const n = this.chapterNumber;
     const playerTexture = n === 5 ? "eduardo_suit" : "eduardo";
@@ -472,14 +579,15 @@ export class StoryScene extends Phaser.Scene {
     this.player = this.physics.add.sprite(140, 560, playerTexture).setCollideWorldBounds(true);
     this.player.setGravityY(1400).setSize(30, 80).setOffset(10, 6).setDepth(20);
     this.physics.add.collider(this.player, solids);
+    this.eduardo = this.player;
 
     // Danelle
     if (n !== 4) {
-      const danelleX = n === 1 ? 3400 : n === 2 ? 2600 : n === 5 ? 3200 : 3300;
+      const danelleX = isTogetherChapter(n) ? 205 : n === 1 ? 3400 : n === 5 ? 3200 : 3300;
       this.danelle = this.physics.add.sprite(danelleX, 560, danelleTexture).setFlipX(true).setDepth(20);
-      this.danelle.setGravityY(1400).setSize(30, 80).setOffset(10, 6);
+      this.danelle.setGravityY(1400).setSize(30, 80).setOffset(10, 6).setCollideWorldBounds(true);
       this.physics.add.collider(this.danelle, solids);
-      this.tweens.add({ targets: this.danelle, scaleY: 1.03, yoyo: true, repeat: -1, duration: 900, ease: "Sine.easeInOut" });
+      if (!isTogetherChapter(n)) this.tweens.add({ targets: this.danelle, scaleY: 1.03, yoyo: true, repeat: -1, duration: 900, ease: "Sine.easeInOut" });
     }
 
     // Mariana (Fases 1 e 2)
@@ -740,7 +848,9 @@ export class StoryScene extends Phaser.Scene {
     const body = p.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
     p.setVelocity(0, 0);
-    p.setTexture("eduardo_slide");
+    const originalTexture = p.texture.key;
+    if (this.controlledCharacter === "eduardo") p.setTexture("eduardo_slide");
+    this.hud();
     p.setPosition(770, 220);
 
     this.floatingText(p.x, p.y - 30, "🌊 Uhuuul! Lá vai!", "#38bdf8");
@@ -771,10 +881,11 @@ export class StoryScene extends Phaser.Scene {
 
         // Salto para fora da piscina
         body.setAllowGravity(true);
-        p.setTexture("eduardo");
+        p.setTexture(originalTexture);
         p.setVelocityY(-420);
         p.setVelocityX(180);
         this.isSliding = false;
+        this.hud();
 
         this.time.delayedCall(2000, () => {
           this.slideCooldown = false;
@@ -1064,7 +1175,8 @@ export class StoryScene extends Phaser.Scene {
       this.tweens.add({ targets: [glow, em], y: y - 12, yoyo: true, repeat: -1, duration: 1200, ease: "Sine.easeInOut" });
       this.tweens.add({ targets: glow, scale: 1.3, alpha: 0.7, yoyo: true, repeat: -1, duration: 800 });
 
-      this.physics.add.overlap(this.player, z, () => {
+      this.physics.add.overlap(this.getCoupleActors(), z, (actor) => {
+        if (actor !== this.player || state.collected || this.bridge.blocked() || this.done || this.isSliding || this.interactions?.busy) return;
         z.destroy();
         state.collected = true;
         this.burst(x, y, 0xffd27a, 24);
@@ -1102,7 +1214,8 @@ export class StoryScene extends Phaser.Scene {
       (h.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
       this.tweens.add({ targets: h, y: y - 8, yoyo: true, repeat: -1, duration: 700 + Math.random() * 300 });
 
-      this.physics.add.overlap(this.player, h, () => {
+      this.physics.add.overlap(this.getCoupleActors(), h, (actor) => {
+        if (actor !== this.player || !h.active || this.bridge.blocked() || this.done || this.isSliding || this.interactions?.busy) return;
         h.destroy();
         this.hearts++;
         this.score += 25;
@@ -1118,7 +1231,7 @@ export class StoryScene extends Phaser.Scene {
     if (this.done) return;
     const dialogs = chapterDialogsData[this.chapterNumber];
     if (dialogs?.final) {
-      if (this.danelle) this.danelle.setFlipX(this.player.x < this.danelle.x);
+      this.prepareFinale();
       this.currentDialogId = "final";
       this.bridge.emit({ type: "dialog", id: "final", lines: dialogs.final });
     } else {
@@ -1127,6 +1240,7 @@ export class StoryScene extends Phaser.Scene {
   }
 
   onDialogClosed(id: string) {
+    this.currentDialogId = "";
     if (id === "mid") {
       this.talkedMariana = true;
       this.hud();
@@ -1134,10 +1248,13 @@ export class StoryScene extends Phaser.Scene {
     }
     if (id !== "final") return;
 
+    this.prepareFinale();
     this.done = true;
+    this.hud();
     this.player.setVelocity(0, 0);
+    this.companion?.setVelocity(0, 0);
 
-    const targetX = this.danelle ? this.danelle.x - 48 : this.chapterNumber === 4 ? 1530 : this.player.x;
+    const targetX = isTogetherChapter(this.chapterNumber) ? this.destinationX - 24 : this.danelle ? this.danelle.x - 48 : this.chapterNumber === 4 ? 1530 : this.player.x;
     this.tweens.add({ targets: this.player, x: targetX, duration: 900, ease: "Sine.easeOut" });
 
     this.time.delayedCall(1000, () => {
@@ -1145,8 +1262,8 @@ export class StoryScene extends Phaser.Scene {
       this.bridge.emit({ type: "sfx", name: "success" });
       if (sfxName !== "success") this.bridge.emit({ type: "sfx", name: sfxName });
 
-      const px = this.danelle ? this.danelle.x - 24 : targetX;
-      const py = this.danelle ? this.danelle.y - 60 : this.player.y - 60;
+      const px = isTogetherChapter(this.chapterNumber) ? this.destinationX : this.danelle ? this.danelle.x - 24 : targetX;
+      const py = isTogetherChapter(this.chapterNumber) ? this.player.y - 60 : this.danelle ? this.danelle.y - 60 : this.player.y - 60;
 
       for (let i = 0; i < 10; i++) {
         this.time.delayedCall(i * 150, () => this.burst(px + (Math.random() * 80 - 40), py - Math.random() * 60, 0xff8fa3, 16));
@@ -1175,6 +1292,11 @@ export class StoryScene extends Phaser.Scene {
 
   override update(_time: number, delta: number) {
     this.updateDepth?.();
+    this.switchCooldown = Math.max(0, this.switchCooldown - delta);
+    if (this.switchQueued) {
+      this.switchQueued = false;
+      this.switchCharacter();
+    }
     const p = this.player;
     const body = p.body as Phaser.Physics.Arcade.Body;
 
@@ -1190,7 +1312,7 @@ export class StoryScene extends Phaser.Scene {
 
     const nearMariana = this.mariana && Math.abs(p.x - this.mariana.x) < 110 && !this.talkedMariana;
     const targetNPC = this.danelle || this.player;
-    const nearTarget = (this.danelle ? Math.abs(p.x - this.danelle.x) < 120 : p.x > 2600) && !this.done;
+    const nearTarget = (isTogetherChapter(this.chapterNumber) ? atTogetherDestination(p, this.destinationX) : this.danelle ? Math.abs(p.x - this.danelle.x) < 120 : p.x > 2600) && !this.done;
 
     // Checagem de entrada no Toboágua (Fase 3)
     const nearSlide = this.chapterNumber === 3 && p.x >= 710 && p.x <= 820 && p.y <= 270;
@@ -1206,7 +1328,7 @@ export class StoryScene extends Phaser.Scene {
     } else if (nearMariana) {
       this.prompt.setVisible(true).setPosition(this.mariana!.x, this.mariana!.y - 75).setText("E / ✋ Falar com Mariana");
     } else if (nearTarget) {
-      this.prompt.setVisible(true).setPosition(targetNPC.x, targetNPC.y - 75).setText("E / ✋ Conversar");
+      this.prompt.setVisible(true).setPosition(isTogetherChapter(this.chapterNumber) ? this.destinationX : targetNPC.x, p.y - 85).setText(isTogetherChapter(this.chapterNumber) ? companionText.finish : "E / ✋ Conversar");
     } else {
       this.prompt.setVisible(false);
     }
@@ -1235,6 +1357,8 @@ export class StoryScene extends Phaser.Scene {
 
     if (this.done || this.bridge.blocked()) {
       p.setVelocityX(0);
+      this.companion?.setVelocityX(0);
+      this.switchQueued = false;
       this.jumpPrev = true;
       this.actPrev = true;
       this.actQ = this.jumpQ = false;
@@ -1306,6 +1430,8 @@ export class StoryScene extends Phaser.Scene {
     p.scaleX += ((p.flipX ? 1 : 1) - p.scaleX) * 0.2;
     p.scaleY += (1 - p.scaleY) * 0.2;
     p.setAngle(ground && (left || right) ? Math.sin(this.time.now / 70) * 5 : 0);
+
+    this.followCompanion(delta);
 
     // Ações ao interagir
     if ((act && !this.actPrev) || actQ) {

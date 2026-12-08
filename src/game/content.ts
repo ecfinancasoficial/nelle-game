@@ -8,6 +8,13 @@ export const secretUnlockText = {
   close: "Voltar ao menu",
 };
 
+export const companionText = {
+  switch: "Trocar personagem",
+  destination: "Cheguem juntos ao destino da fase",
+  finish: "E / ✋ Celebrar juntos",
+  waterparkHint: "Explore as piscinas e colete as lembranças com seu par!",
+};
+
 export const albumPhotoText = {
   privacy: "Fotos privadas, salvas apenas neste aparelho e disponíveis sem internet. Não são enviadas nem sincronizadas. Limpar os dados do navegador apaga as fotos.",
   add: "Adicionar foto real",

@@ -117,7 +117,7 @@ export class EnvironmentInteractions {
   private startRide(kind: string) {
     const s = this.scene;
     this.activeKind = kind; this.elapsed = 0; this.photoTaken = false;
-    this.actors = [s.player, ...(s.danelle ? [s.danelle] : []), ...s.familyNPCs].map(sprite => ({ sprite, x: sprite.x, y: sprite.y, visible: sprite.visible }));
+    this.actors = [...s.getCoupleActors(), ...s.familyNPCs].map(sprite => ({ sprite, x: sprite.x, y: sprite.y, visible: sprite.visible }));
     for (const a of this.actors) { a.sprite.setVelocity(0); if (a.sprite.body) a.sprite.body.enable = false; a.sprite.setVisible(false); }
     if (kind === "coaster" && this.cart) {
       this.passengers = this.actors.map((a, i) => s.add.image(-58 + i * 38, -34, a.sprite.texture.key).setScale(0.6).setFlipX(false));
@@ -131,6 +131,7 @@ export class EnvironmentInteractions {
       seat.add(this.passengers);
     }
     s.prompt.setVisible(false);
+    s.hud();
   }
   update(delta: number, blocked: boolean) {
     if (blocked) return;

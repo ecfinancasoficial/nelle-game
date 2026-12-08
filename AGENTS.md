@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Game architecture
+- Character switching uses browser-safe `companionRules.ts`; actor identities stay fixed while `player` denotes the controlled actor, and together chapters finish at a fixed destination so following cannot trigger an early ending.
 - Procedural 2.5D rendering lives in `scenes/depth.ts` and resolves global CSS scene tokens once; baked shading, parallax and bevels add depth without changing physics or requiring a 3D engine.
 - Story text lives only in `src/game/content.ts`; scenes read from it so a future admin area can edit content without touching game code.
 - Phaser is dynamically imported in `PhaserStage` (route is `ssr:false`); scenes talk to React only via the `Bridge` events, React owns menus/dialog/save.

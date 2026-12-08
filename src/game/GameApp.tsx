@@ -8,10 +8,15 @@ import { addUnique, defaultSave, loadSave, writeSave, type Save } from "./save";
 import { PhaserStage } from "./PhaserStage";
 import { canPlayChapter, registerSecretTap, SECRET_TAP_COUNT, unlockAllChapters } from "./secretUnlock";
 import { MemoryPhoto } from "./MemoryPhoto";
+import { ArrowLeftRight } from "lucide-react";
+import { isTogetherChapter, type PlayableCharacter } from "./companionRules";
+import { companionText } from "./content";
 
 type Screen = "title" | "chapters" | "gallery" | "settings" | "play" | "complete";
 
 type HudState = {
+  character: PlayableCharacter;
+  canSwitch: boolean;
   collected: number;
   total: number;
   hearts: number;
@@ -32,6 +37,8 @@ export function GameApp() {
   const [screen, setScreen] = useState<Screen>("title");
   const [currentChapter, setCurrentChapter] = useState(1);
   const [hud, setHud] = useState<HudState>({
+    character: "eduardo",
+    canSwitch: false,
     collected: 0,
     total: 4,
     hearts: 0,
@@ -110,6 +117,8 @@ export function GameApp() {
   handler.current = (e) => {
     if (e.type === "hud") {
       setHud({
+        character: e.character ?? "eduardo",
+        canSwitch: e.canSwitch ?? false,
         collected: e.collected,
         total: e.total,
         hearts: e.hearts,
@@ -262,6 +271,7 @@ export function GameApp() {
 
   const playChapter = (chapNum: number, fresh = false) => {
     setCurrentChapter(chapNum);
+    setHud((previous) => ({ ...previous, character: "eduardo", canSwitch: false }));
     startChapterMusic(chapNum);
     if (fresh) {
       update(() => ({ ...defaultSave(), started: true, volume: save.volume, muted: save.muted, allChaptersUnlocked: save.allChaptersUnlocked }));
@@ -316,7 +326,7 @@ export function GameApp() {
             </div>
 
             <div className="mt-1 flex items-center justify-between text-xs text-foreground/90">
-              <span>Lembranças: {hud.collected}/{hud.total}</span>
+              <span className="truncate">{hud.character === "eduardo" ? names.hero : names.heroine} · Lembranças: {hud.collected}/{hud.total}</span>
               <span className="text-gold">💛 {hud.hearts}/{hud.heartsTotal}</span>
             </div>
 
@@ -375,7 +385,20 @@ export function GameApp() {
             )}
           </div>
 
-          <div className="flex gap-1.5 md:gap-2 pointer-events-auto shrink-0">
+          <div className="flex flex-wrap justify-end gap-1.5 md:gap-2 pointer-events-auto shrink-0 max-w-[46%] sm:max-w-none">
+            {isTogetherChapter(currentChapter) && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="glass border border-gold/30 text-gold shrink-0"
+                aria-label={companionText.switch}
+                title={`${companionText.switch} · T · ${hud.character === "eduardo" ? names.hero : names.heroine}`}
+                disabled={!hud.canSwitch || blockedRef.current}
+                onClick={() => gameRef.current?.events.emit("switchCharacter")}
+              >
+                <ArrowLeftRight />
+              </Button>
+            )}
             <div className="glass rounded-2xl px-3 md:px-4 py-2 font-display text-gold text-xs md:text-base font-bold shadow-lg border border-gold/30 flex items-center">
               {hud.score} pts
             </div>

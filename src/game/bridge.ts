@@ -1,3 +1,5 @@
+import type { PlayableCharacter } from "./companionRules";
+
 export type Line = { who: string; text: string };
 
 export type CollectItem = {
@@ -29,6 +31,8 @@ export type GameEvent =
       progressItems?: HudProgressItem[];
       specialTarget?: { x: number; emoji: string; label: string } | null;
       hint?: string | undefined;
+      character?: PlayableCharacter;
+      canSwitch?: boolean;
     }
   | { type: "collect"; item: CollectItem }
   | { type: "dialog"; id: string; lines: Line[] }

@@ -1,4 +1,5 @@
 # Nossa História – Roadmap
+- [ ] Alternância Eduardo/Danelle nos capítulos 2, 3 e 6–14, parceiro acompanhando e final no destino fixo; preservar encontros 1, 4 e 5
 - [x] Fotos reais no álbum: escolher, substituir e remover fotos privadas no aparelho; persistência após reabrir, acesso sem internet e telas PC/celular verificados
 - [x] Preparar uso off-line: pré-cache de todas as fases/ícones, abertura inicial guardada e proteção da prévia; testes e jogo na prévia verificados
 - [ ] Confirmar abertura sem internet no app instalado — depende de publicar a atualização para gerar e disponibilizar sw.js
