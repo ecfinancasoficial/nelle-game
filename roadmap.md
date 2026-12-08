@@ -1,5 +1,5 @@
 # Nossa História – Roadmap
-- [ ] Fotos reais no álbum: escolher, substituir e remover fotos privadas no aparelho; verificar persistência e uso sem internet
+- [x] Fotos reais no álbum: escolher, substituir e remover fotos privadas no aparelho; persistência após reabrir, acesso sem internet e telas PC/celular verificados
 - [x] Preparar uso off-line: pré-cache de todas as fases/ícones, abertura inicial guardada e proteção da prévia; testes e jogo na prévia verificados
 - [ ] Confirmar abertura sem internet no app instalado — depende de publicar a atualização para gerar e disponibilizar sw.js
 - [x] Clima temático otimizado: fogos Disney/montanha-russa, pétalas, folhas e estrelas cadentes; verificados PC/celular e movimento reduzido
