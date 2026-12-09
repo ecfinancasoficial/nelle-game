@@ -1455,7 +1455,7 @@ export class StoryScene extends Phaser.Scene {
             p.setVelocity(0, 0);
             this.bridge.emit({ type: "incomplete_prompt", missingItems, needMariana });
           } else {
-            if (this.danelle) this.danelle.setFlipX(p.x < this.danelle.x);
+            this.prepareFinale();
             this.currentDialogId = "final";
             this.bridge.emit({ type: "dialog", id: "final", lines: dialogs.final });
           }

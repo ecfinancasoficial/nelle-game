@@ -317,7 +317,7 @@ export function GameApp() {
 
         {/* HUD superior com indicador de fase, barra de progresso e waypoint */}
         <div className="absolute top-0 inset-x-0 flex items-start justify-between p-2.5 md:p-5 pointer-events-none z-30 gap-2">
-          <div className="glass rounded-2xl px-3.5 py-2 md:px-4 md:py-2.5 text-xs md:text-base max-w-md w-full sm:w-auto shadow-xl border border-gold/30">
+          <div className="glass rounded-2xl px-3.5 py-2 md:px-4 md:py-2.5 text-xs md:text-base max-w-md min-w-0 flex-1 sm:flex-none sm:w-auto shadow-xl border border-gold/30">
             <div className="flex items-center justify-between gap-3">
               <span className="font-display text-gold font-bold truncate">
                 Fase {activeChapData.n} · {activeChapData.title}
@@ -385,7 +385,7 @@ export function GameApp() {
             )}
           </div>
 
-          <div className="flex flex-wrap justify-end gap-1.5 md:gap-2 pointer-events-auto shrink-0 max-w-[46%] sm:max-w-none">
+          <div className="flex flex-wrap justify-end gap-1.5 md:gap-2 pointer-events-auto shrink-0 w-24 sm:w-auto">
             {isTogetherChapter(currentChapter) && (
               <Button
                 variant="ghost"
