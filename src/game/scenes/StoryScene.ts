@@ -1,12 +1,12 @@
 import Phaser from "phaser";
 import type { Bridge } from "../bridge";
-import { chapters, chapterDialogsData, chapterCollectibles, chapterHints, type Chapter, type CollectibleItem } from "../content";
+import { chapterCollectibles, chapterHints, companionText, uiExtrasText, type Chapter, type CollectibleItem } from "../content";
+import { getEffectiveChapters, getEffectiveDialogs } from "../customContent";
 import { makeTextures } from "./textures";
 import { bevelPlatform, buildDepthLandscape, characterShadowRig, scenePalette, type ScenePalette } from "./depth";
 import { EnvironmentInteractions } from "./interactions";
 import { ChapterWeather } from "./weather";
 import { atTogetherDestination, canSwitchCharacter, isTogetherChapter, otherCharacter, type PlayableCharacter } from "../companionRules";
-import { companionText } from "../content";
 
 const W = 3800;
 const H = 720;
@@ -260,8 +260,9 @@ export class StoryScene extends Phaser.Scene {
 
   init(data?: { chapter?: number }) {
     this.chapterNumber = data?.chapter || (this.registry.get("activeChapter") as number) || 1;
-    const found = chapters.find((c) => c.n === this.chapterNumber);
-    const chapter = found || chapters[0];
+    const effectiveChapters = getEffectiveChapters();
+    const found = effectiveChapters.find((c) => c.n === this.chapterNumber);
+    const chapter = found || effectiveChapters[0];
     if (!chapter) throw new Error("Nenhum capítulo disponível");
     this.chapterData = chapter;
     this.controlledCharacter = "eduardo";
@@ -373,7 +374,7 @@ export class StoryScene extends Phaser.Scene {
     this.hud();
 
     // Diálogo de abertura do capítulo
-    const dialogs = chapterDialogsData[this.chapterNumber];
+    const dialogs = getEffectiveDialogs(this.chapterNumber);
     if (dialogs?.intro) {
       this.time.delayedCall(800, () => {
         this.currentDialogId = "intro";
@@ -568,6 +569,19 @@ export class StoryScene extends Phaser.Scene {
       partner.setVelocity(0).setFlipX(true).setAngle(0);
       this.companionTrail = [];
     } else if (this.danelle) this.danelle.setFlipX(this.player.x < this.danelle.x);
+
+    // Reunir os filhos junto ao casal nas fases em família (Fases 9 a 14)
+    if (this.familyNPCs.length > 0) {
+      const centerX = isTogetherChapter(this.chapterNumber) ? this.destinationX : this.danelle ? this.danelle.x - 24 : this.player.x;
+      const kidOffsets = [-76, 76, 120];
+      this.familyNPCs.forEach((kid, idx) => {
+        const offset = kidOffsets[idx] ?? 150;
+        const body = kid.body as Phaser.Physics.Arcade.Body | undefined;
+        if (body) body.reset(centerX + offset, 595);
+        else kid.setPosition(centerX + offset, 595);
+        kid.setVelocity(0).setFlipX(offset > 0).setAngle(0);
+      });
+    }
   }
 
   spawnCharacters(solids: Phaser.Physics.Arcade.StaticGroup) {
@@ -670,13 +684,51 @@ export class StoryScene extends Phaser.Scene {
       this.buildTripsScene();
     } else if (n === 8) {
       this.buildHouseBuilding();
+    } else if (n === 9) {
+      this.buildTwinsNurseryScene();
     } else if (n === 10) {
       this.buildMagicCastle();
+    } else if (n === 11) {
+      this.buildDanielNurseryScene();
     } else if (n === 12) {
       this.buildJoaoPessoaScene();
     } else if (n === 13) {
       this.buildRoutineScene();
+    } else if (n === 14) {
+      this.buildFutureHorizonScene();
     }
+
+    if (isTogetherChapter(n)) {
+      this.buildDestinationLandmark();
+    }
+  }
+
+  // Marco visual iluminado de chegada nas fases em dupla
+  buildDestinationLandmark() {
+    const x = this.destinationX;
+    const g = this.add.graphics().setDepth(6);
+    g.fillStyle(0x78350f);
+    g.fillRect(x - 52, 515, 8, 125);
+    g.fillRect(x + 44, 515, 8, 125);
+    g.lineStyle(6, 0xfde047, 0.9);
+    g.beginPath();
+    g.arc(x, 515, 48, Math.PI, 0);
+    g.strokePath();
+
+    const orb = this.add.image(x, 510, "orb").setScale(1.8).setDepth(5).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: orb, alpha: 0.45, scale: 2.2, yoyo: true, repeat: -1, duration: 1200, ease: "Sine.easeInOut" });
+
+    this.add
+      .text(x, 452, uiExtrasText.landmarkLabel, {
+        fontFamily: "Nunito, sans-serif",
+        fontSize: "13px",
+        fontStyle: "bold",
+        color: "#fef08a",
+        backgroundColor: "#0b1f4dcc",
+        padding: { x: 10, y: 4 },
+      })
+      .setOrigin(0.5)
+      .setDepth(8);
   }
 
   // Cenario Fase 1: Festa de Família Brasileira
@@ -849,7 +901,7 @@ export class StoryScene extends Phaser.Scene {
     body.setAllowGravity(false);
     p.setVelocity(0, 0);
     const originalTexture = p.texture.key;
-    if (this.controlledCharacter === "eduardo") p.setTexture("eduardo_slide");
+    p.setTexture(this.controlledCharacter === "danelle" ? "danelle_slide" : "eduardo_slide");
     this.hud();
     p.setPosition(770, 220);
 
@@ -1096,6 +1148,27 @@ export class StoryScene extends Phaser.Scene {
     }
   }
 
+  // Cenario Fase 9: O Quarto dos Gêmeos Davi e Miguel (2013)
+  buildTwinsNurseryScene() {
+    const g = this.add.graphics().setDepth(4);
+    // Dois berços de madeira claros com mantas azuis
+    [3030, 3165].forEach((cx, idx) => {
+      g.fillStyle(0xfef3c7);
+      g.fillRoundedRect(cx, 575, 86, 55, 6);
+      g.fillStyle(idx === 0 ? 0x38bdf8 : 0x60a5fa, 0.85);
+      g.fillRoundedRect(cx + 8, 590, 70, 26, 4);
+      g.lineStyle(3, 0x92400e);
+      g.strokeRoundedRect(cx, 575, 86, 55, 6);
+    });
+    // Móbile estrelado e abajur suave
+    g.lineStyle(2, 0xfde047, 0.8);
+    g.lineBetween(3140, 440, 3140, 495);
+    g.lineBetween(3105, 495, 3175, 495);
+    const glow = this.add.image(2980, 520, "orb").setScale(1.6).setDepth(5).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: glow, alpha: 0.5, yoyo: true, repeat: -1, duration: 1500, ease: "Sine.easeInOut" });
+    this.add.text(3140, 420, "👶👶 Quarto dos Gêmeos", { fontSize: "14px", fontStyle: "bold", color: "#bae6fd" }).setOrigin(0.5).setDepth(6);
+  }
+
   // Cenario Fase 10: Disney e o Castelo Encantado
   buildMagicCastle() {
     const g = this.add.graphics().setDepth(3);
@@ -1115,6 +1188,30 @@ export class StoryScene extends Phaser.Scene {
     });
   }
 
+  // Cenario Fase 11: A Chegada do Caçula Daniel (2020)
+  buildDanielNurseryScene() {
+    const g = this.add.graphics().setDepth(4);
+    // Berço dourado/amarelo do Daniel e blocos coloridos
+    g.fillStyle(0xfef3c7);
+    g.fillRoundedRect(3110, 575, 92, 55, 6);
+    g.fillStyle(0xfacc15, 0.85);
+    g.fillRoundedRect(3118, 590, 76, 26, 4);
+    g.lineStyle(3, 0x92400e);
+    g.strokeRoundedRect(3110, 575, 92, 55, 6);
+
+    // Cubos de brinquedo empilhados dos irmãos
+    g.fillStyle(0xef4444);
+    g.fillRoundedRect(2980, 614, 24, 24, 3);
+    g.fillStyle(0x3b82f6);
+    g.fillRoundedRect(3008, 614, 24, 24, 3);
+    g.fillStyle(0xfacc15);
+    g.fillRoundedRect(2994, 590, 24, 24, 3);
+
+    const glow = this.add.image(3155, 515, "orb").setScale(1.6).setDepth(5).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: glow, alpha: 0.5, yoyo: true, repeat: -1, duration: 1400, ease: "Sine.easeInOut" });
+    this.add.text(3155, 455, "🌟 Bem-vindo, Daniel!", { fontSize: "14px", fontStyle: "bold", color: "#fef08a" }).setOrigin(0.5).setDepth(6);
+  }
+
   // Cenario Fase 12: João Pessoa (Orla, Coqueiros e Igreja)
   buildJoaoPessoaScene() {
     this.add.image(600, 540, "palm").setScale(0.95).setDepth(4);
@@ -1131,7 +1228,7 @@ export class StoryScene extends Phaser.Scene {
 
   // Cenario Fase 13: Pracinha e Rotina em Família
   buildRoutineScene() {
-    // Árvores da pracinha
+    // Árvores e bancos da pracinha
     [800, 1800, 2800].forEach((ax) => {
       const g = this.add.graphics().setDepth(4);
       g.fillStyle(0x713f12);
@@ -1140,12 +1237,43 @@ export class StoryScene extends Phaser.Scene {
       g.fillCircle(ax, 460, 60);
       g.fillCircle(ax - 30, 480, 45);
       g.fillCircle(ax + 30, 480, 45);
+      // Banco de praça ao lado da árvore
+      g.fillStyle(0x92400e);
+      g.fillRoundedRect(ax + 70, 610, 74, 10, 3);
+      g.fillRect(ax + 78, 620, 8, 20);
+      g.fillRect(ax + 128, 620, 8, 20);
     });
 
-    // Mesa de almoço de família
+    // Exposição de bichinhos na pracinha
+    const zoo = this.add.graphics().setDepth(5);
+    zoo.fillStyle(0x78350f);
+    zoo.fillRect(2460, 605, 110, 35);
+    zoo.fillStyle(0xfef3c7);
+    zoo.fillCircle(2485, 594, 10);
+    zoo.fillCircle(2515, 596, 8);
+    zoo.fillCircle(2545, 593, 9);
+    this.add.text(2515, 555, "🐾 Exposição de Bichinhos", { fontSize: "13px", fontStyle: "bold", color: "#fde68a" }).setOrigin(0.5).setDepth(6);
+
+    // Guarda-sol e mesa de almoço em família
+    this.add.image(1450, 560, "umbrella").setDepth(6);
     const g = this.add.graphics().setDepth(5);
     g.fillStyle(0x92400e);
-    g.fillRoundedRect(3180, 580, 120, 60, 6);
+    g.fillRoundedRect(3170, 585, 130, 55, 6);
+    g.fillStyle(0xef4444);
+    g.fillRoundedRect(3162, 578, 146, 12, 3);
+  }
+
+  // Cenario Fase 14: Caminho Iluminado rumo ao Horizonte
+  buildFutureHorizonScene() {
+    const g = this.add.graphics().setDepth(4);
+    for (let lx = 600; lx <= 3000; lx += 600) {
+      g.fillStyle(0x334155);
+      g.fillRect(lx, 510, 8, 130);
+      const orb = this.add.image(lx + 4, 505, "orb").setScale(1.3).setDepth(5).setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({ targets: orb, alpha: 0.45, yoyo: true, repeat: -1, duration: 1200 + (lx % 500), ease: "Sine.easeInOut" });
+    }
+    // Halo dourado no horizonte de chegada
+    this.add.image(this.destinationX, 490, "orb").setScale(3.2).setDepth(3).setAlpha(0.55).setBlendMode(Phaser.BlendModes.ADD);
   }
 
   spawnCollectibles() {
@@ -1229,7 +1357,7 @@ export class StoryScene extends Phaser.Scene {
 
   onForceFinishChapter() {
     if (this.done) return;
-    const dialogs = chapterDialogsData[this.chapterNumber];
+    const dialogs = getEffectiveDialogs(this.chapterNumber);
     if (dialogs?.final) {
       this.prepareFinale();
       this.currentDialogId = "final";
@@ -1277,6 +1405,10 @@ export class StoryScene extends Phaser.Scene {
     this.time.delayedCall(3600, () => {
       this.cameras.main.fadeOut(1000, 11, 28, 65);
       this.time.delayedCall(1100, () => {
+        const collectiblesPts = this.collectedItems * 100;
+        const heartsPts = this.hearts * 25;
+        const interactionsPts = Math.max(0, this.score - collectiblesPts - heartsPts);
+        const completionPts = 500;
         this.bridge.emit({
           type: "complete",
           chapter: this.chapterNumber,
@@ -1284,7 +1416,13 @@ export class StoryScene extends Phaser.Scene {
           total: this.totalItems,
           hearts: this.hearts,
           heartsTotal: this.heartsTotal,
-          score: this.score + 500,
+          score: this.score + completionPts,
+          breakdown: {
+            collectibles: collectiblesPts,
+            hearts: heartsPts,
+            interactions: interactionsPts,
+            completion: completionPts,
+          },
         });
       });
     });
@@ -1443,7 +1581,7 @@ export class StoryScene extends Phaser.Scene {
         p.setVelocity(0, 0);
         this.bridge.emit({ type: "phone_minigame" });
       } else {
-        const dialogs = chapterDialogsData[this.chapterNumber];
+        const dialogs = getEffectiveDialogs(this.chapterNumber);
         if (nearMariana && dialogs?.mid) {
           this.mariana!.setFlipX(p.x < this.mariana!.x);
           this.currentDialogId = "mid";
@@ -1567,7 +1705,7 @@ export class StoryScene extends Phaser.Scene {
     this.burst(1530, 520, 0xfde047, 40);
     this.bridge.emit({ type: "sfx", name: "success" });
 
-    const dialogs = chapterDialogsData[4];
+    const dialogs = getEffectiveDialogs(4);
     if (dialogs?.final) {
       this.time.delayedCall(700, () => {
         this.currentDialogId = "final";

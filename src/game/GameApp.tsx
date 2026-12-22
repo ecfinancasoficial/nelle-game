@@ -3,16 +3,24 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { audio } from "./audio";
 import type { Bridge, GameEvent, Line, CollectItem, HudProgressItem } from "./bridge";
-import { albumMemories, albumPhotoText, chapters, chapterCollectibles, characterProfiles, endingMessage, medals, names, secretUnlockText, type Memory } from "./content";
-import { addUnique, defaultSave, loadSave, writeSave, type Save } from "./save";
+import { albumPhotoText, chapterCollectibles, characterProfiles, companionText, endingMessage, medals, names, secretUnlockText, uiExtrasText, type Memory } from "./content";
+import {
+  getEffectiveAlbumMemories,
+  getEffectiveChapters,
+  getEffectiveNames,
+  loadCustomizations,
+  resetCustomizations,
+  saveCustomizations,
+  type FamilyCustomizations,
+} from "./customContent";
+import { addUnique, defaultSave, exportBackupJson, loadSave, parseBackupJson, writeSave, type Save } from "./save";
 import { PhaserStage } from "./PhaserStage";
 import { canPlayChapter, registerSecretTap, SECRET_TAP_COUNT, unlockAllChapters } from "./secretUnlock";
 import { MemoryPhoto } from "./MemoryPhoto";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Download, SlidersHorizontal, Upload } from "lucide-react";
 import { isTogetherChapter, type PlayableCharacter } from "./companionRules";
-import { companionText } from "./content";
 
-type Screen = "title" | "chapters" | "gallery" | "settings" | "play" | "complete";
+type Screen = "title" | "chapters" | "gallery" | "settings" | "admin" | "play" | "complete";
 
 type HudState = {
   character: PlayableCharacter;
@@ -62,10 +70,24 @@ export function GameApp() {
   const [dismissedHint, setDismissedHint] = useState<string | null>(null);
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
   const [portraitNoticeDismissed, setPortraitNoticeDismissed] = useState(false);
-  const [result, setResult] = useState<{ chapter: number; score: number; newMedals: string[]; memoryTitle?: string } | null>(null);
+  const [result, setResult] = useState<{
+    chapter: number;
+    score: number;
+    newMedals: string[];
+    memoryTitle?: string;
+    collected?: number;
+    total?: number;
+    hearts?: number;
+    heartsTotal?: number;
+    breakdown?: { collectibles: number; hearts: number; interactions: number; completion: number };
+  } | null>(null);
   const [paused, setPaused] = useState(false);
   const [secretRevealed, setSecretRevealed] = useState(false);
+  const [custom, setCustom] = useState<FamilyCustomizations>({});
+  const [backupMessage, setBackupMessage] = useState("");
+  const [offlineReady, setOfflineReady] = useState(false);
   const secretTaps = useRef({ count: 0, lastTap: 0 });
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     secretTaps.current = { count: 0, lastTap: 0 };
@@ -83,7 +105,11 @@ export function GameApp() {
   useEffect(() => {
     const s = loadSave();
     setSave(s);
-    audio.setVolume(s.volume, s.muted);
+    setCustom(loadCustomizations());
+    audio.setVolumes(s.musicVolume, s.sfxVolume, s.muted);
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      setOfflineReady(Boolean(navigator.serviceWorker.controller));
+    }
   }, []);
 
   useEffect(() => {
@@ -111,7 +137,25 @@ export function GameApp() {
       return n;
     });
 
-  const activeChapData = useMemo(() => chapters.find((c) => c.n === currentChapter) || chapters[0]!, [currentChapter]);
+  const effectiveNames = useMemo(() => getEffectiveNames(custom), [custom]);
+  const effectiveChapters = useMemo(() => getEffectiveChapters(custom), [custom]);
+  const effectiveMemories = useMemo(() => getEffectiveAlbumMemories(custom), [custom]);
+
+  const resolveProfile = (who: string) => {
+    if (characterProfiles[who]) return characterProfiles[who]!;
+    if (who === effectiveNames.hero) return characterProfiles["Eduardo"]!;
+    if (who === effectiveNames.heroine) return characterProfiles["Danelle"]!;
+    if (who === effectiveNames.cousin) return characterProfiles["Mariana"]!;
+    if (who === effectiveNames.twin1) return characterProfiles["Davi"]!;
+    if (who === effectiveNames.twin2) return characterProfiles["Miguel"]!;
+    if (who === effectiveNames.youngest) return characterProfiles["Daniel"]!;
+    return characterProfiles["Narrador"]!;
+  };
+
+  const activeChapData = useMemo(
+    () => effectiveChapters.find((c) => c.n === currentChapter) || effectiveChapters[0]!,
+    [effectiveChapters, currentChapter]
+  );
 
   const handler = useRef<(e: GameEvent) => void>(() => {});
   handler.current = (e) => {
@@ -157,8 +201,8 @@ export function GameApp() {
 
     if (e.type === "complete") {
       const chNum = e.chapter || currentChapter;
-      const chapterMems = albumMemories.filter((m) => m.chapter === chNum && m.id !== "ride-disney");
-      const primaryMem = chapterMems[0] || albumMemories[0]!;
+      const chapterMems = effectiveMemories.filter((m) => m.chapter === chNum && m.id !== "ride-disney");
+      const primaryMem = chapterMems[0] || effectiveMemories[0]!;
       const medalKey = `c${chNum}-${chNum === 1 ? "festa" : chNum === 2 ? "beijo" : chNum === 3 ? "parque" : chNum === 4 ? "noivado" : chNum === 5 ? "casamento" : chNum === 6 ? "bahia" : chNum === 7 ? "viagens" : chNum === 8 ? "recife" : chNum === 9 ? "gemeos" : chNum === 10 ? "disney" : chNum === 11 ? "daniel" : chNum === 12 ? "joaopessoa" : chNum === 13 ? "rotina" : "continua"}`;
 
       const newMeds = [medalKey, ...(e.hearts >= e.heartsTotal ? ["c-coracoes"] : [])];
@@ -192,6 +236,11 @@ export function GameApp() {
         score: e.score,
         newMedals: newMeds,
         memoryTitle: chapterMems.length > 1 ? `${primaryMem.title} & ${chapterMems[1]!.title}` : primaryMem.title,
+        collected: collectedCount,
+        total: totalCount,
+        hearts: e.hearts,
+        heartsTotal: e.heartsTotal,
+        ...(e.breakdown ? { breakdown: e.breakdown } : {}),
       });
       setScreen("complete");
     }
@@ -264,6 +313,8 @@ export function GameApp() {
       audio.startMusic("playful");
     } else if (chapNum === 12) {
       audio.startMusic("sacred");
+    } else if (chapNum === 9 || chapNum === 11 || chapNum === 14) {
+      audio.startMusic("celebration");
     } else {
       audio.startMusic("romantic");
     }
@@ -274,7 +325,15 @@ export function GameApp() {
     setHud((previous) => ({ ...previous, character: "eduardo", canSwitch: false }));
     startChapterMusic(chapNum);
     if (fresh) {
-      update(() => ({ ...defaultSave(), started: true, volume: save.volume, muted: save.muted, allChaptersUnlocked: save.allChaptersUnlocked }));
+      update(() => ({
+        ...defaultSave(),
+        started: true,
+        volume: save.volume,
+        musicVolume: save.musicVolume,
+        sfxVolume: save.sfxVolume,
+        muted: save.muted,
+        allChaptersUnlocked: save.allChaptersUnlocked,
+      }));
     } else {
       update((s) => ({ ...s, started: true }));
     }
@@ -289,7 +348,7 @@ export function GameApp() {
 
   const toggleMute = () => {
     const nextMuted = !save.muted;
-    audio.setVolume(save.volume, nextMuted);
+    audio.setVolumes(save.musicVolume, save.sfxVolume, nextMuted);
     update((s) => ({ ...s, muted: nextMuted }));
   };
 
@@ -309,7 +368,7 @@ export function GameApp() {
     const playerPct = Math.max(1, Math.min(99, (hud.playerX / worldW) * 100));
     const endPct = Math.max(2, Math.min(98, (hud.endX / worldW) * 100));
     const activeLine = dialog?.lines[dialog.i];
-    const speakerProfile = activeLine ? characterProfiles[activeLine.who] || characterProfiles["Narrador"]! : null;
+    const speakerProfile = activeLine ? resolveProfile(activeLine.who) : null;
 
     return (
       <div className="fixed inset-0 bg-night select-none overflow-hidden">
@@ -326,7 +385,7 @@ export function GameApp() {
             </div>
 
             <div className="mt-1 flex items-center justify-between text-xs text-foreground/90">
-              <span className="truncate">{hud.character === "eduardo" ? names.hero : names.heroine} · Lembranças: {hud.collected}/{hud.total}</span>
+              <span className="truncate">{hud.character === "eduardo" ? effectiveNames.hero : effectiveNames.heroine} · Lembranças: {hud.collected}/{hud.total}</span>
               <span className="text-gold">💛 {hud.hearts}/{hud.heartsTotal}</span>
             </div>
 
@@ -392,7 +451,7 @@ export function GameApp() {
                 size="icon"
                 className="glass border border-gold/30 text-gold shrink-0"
                 aria-label={companionText.switch}
-                title={`${companionText.switch} · T · ${hud.character === "eduardo" ? names.hero : names.heroine}`}
+                title={`${companionText.switch} · T · ${hud.character === "eduardo" ? effectiveNames.hero : effectiveNames.heroine}`}
                 disabled={!hud.canSwitch || blockedRef.current}
                 onClick={() => gameRef.current?.events.emit("switchCharacter")}
               >
@@ -530,7 +589,14 @@ export function GameApp() {
         )}
 
         {/* Controles para Celular / Tablet (ocultos durante diálogos e modais) */}
-        {!paused && !showPhoneMinigame && !dialog && !incompletePrompt && <TouchControls bridge={bridge} />}
+        {!paused && !showPhoneMinigame && !dialog && !incompletePrompt && (
+          <TouchControls
+            bridge={bridge}
+            showSwitch={isTogetherChapter(currentChapter)}
+            canSwitch={hud.canSwitch}
+            onSwitch={() => gameRef.current?.events.emit("switchCharacter")}
+          />
+        )}
 
         {/* Caixa de Diálogo com avatar por personagem e botão Pular */}
         {dialog && activeLine && speakerProfile && (
@@ -606,7 +672,7 @@ export function GameApp() {
           <div className="animate-in fade-in duration-1000">
             <MenuBtn icon ariaLabel="Coração da Nossa História" onClick={tapTitleHeart}>💛</MenuBtn>
             <div className="text-gold tracking-[0.35em] text-xs md:text-sm uppercase font-semibold">
-              {names.hero} & {names.heroine}
+              {effectiveNames.hero} & {effectiveNames.heroine}
             </div>
             <h1 className="font-display text-5xl md:text-7xl mt-2 leading-tight title-glow font-bold">NOSSA HISTÓRIA</h1>
             <div className="font-display text-lg md:text-2xl text-gold mt-2">Do primeiro beijo à construção de uma família</div>
@@ -680,7 +746,7 @@ export function GameApp() {
         {screen === "chapters" && (
           <Panel title="Capítulos da Nossa Vida" back={() => setScreen("title")}>
             <div className="grid gap-3 w-full">
-              {chapters.map((c) => {
+              {effectiveChapters.map((c) => {
                 const open = canPlayChapter(save, c.n);
                 const stat = save.chapterStats[c.n];
                 return (
@@ -728,30 +794,30 @@ export function GameApp() {
           const isMemUnlocked = (m: Memory) =>
             save.memories.includes(m.id) ||
             (m.id !== "ride-disney" && (m.chapter === 14 ? save.chapterStats[14] !== undefined : m.chapter < save.unlocked));
-          const unlockedMemoriesCount = albumMemories.filter(isMemUnlocked).length;
+          const unlockedMemoriesCount = effectiveMemories.filter(isMemUnlocked).length;
 
           return (
             <Panel title="Nosso Álbum de Memórias" back={() => setScreen("title")}>
               <p className="w-full text-left text-xs text-muted-foreground mb-4">{albumPhotoText.privacy}</p>
               <div className="flex flex-wrap items-center justify-between gap-2 w-full mb-2 text-xs text-muted-foreground">
-                <span>Toque em qualquer capítulo desbloqueado para ver os detalhes e lembranças.</span>
+                <span>Toque em qualquer capítulo desbloqueado para ver os detalhes, colecionáveis e adicionar fotos reais.</span>
                 <span className="text-gold font-semibold">
-                  📖 {unlockedMemoriesCount}/{albumMemories.length} capítulos · ✨ {unlockedCollectibles}/{allCollectibles.length} itens
+                  📖 {unlockedMemoriesCount}/{effectiveMemories.length} capítulos · ✨ {unlockedCollectibles}/{allCollectibles.length} itens
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
-                {albumMemories.map((m) => {
+                {effectiveMemories.map((m) => {
                   const got = isMemUnlocked(m);
                   const itemsForChap = chapterCollectibles[m.chapter] || [];
                   const gotItemsCount = itemsForChap.filter((c) => save.memories.includes(c.id)).length;
                   return (
                     <div key={m.id} className="glass rounded-lg p-4 border border-gold/30">
-                    <MemoryPhoto id={m.id} title={m.title} fallback={m.id === "ride-disney" ? save.ridePhoto : undefined} />
+                    <MemoryPhoto compact id={m.id} title={m.title} fallback={m.id === "ride-disney" ? save.ridePhoto : undefined} />
                     <Button
                       variant="ghost"
                       disabled={!got}
                       onClick={() => got && setSelectedMemory(m)}
-                      className="block w-full h-auto whitespace-normal p-0 mt-2 text-left hover:bg-transparent"
+                      className="block w-full h-auto whitespace-normal p-0 text-left hover:bg-transparent"
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-3xl">{got ? m.emoji : "❔"}</span>
@@ -874,11 +940,92 @@ export function GameApp() {
                 <li><strong className="text-gold">Pular & Salto Duplo:</strong> Espaço, Seta Cima ou tecla W (pressione no ar para salto duplo)</li>
                 <li><strong className="text-gold">Correr:</strong> Tecla Shift</li>
                 <li><strong className="text-gold">Interagir:</strong> Tecla E ou Enter</li>
+                <li><strong className="text-gold">Trocar Personagem (Fases em dupla):</strong> Tecla T, C ou botão ⇄</li>
                 <li><strong className="text-gold">Pausar:</strong> Tecla Esc ou P</li>
                 <li><strong className="text-gold">Disney (Fase 10):</strong> Clique no céu para estourar fogos de artifício mágicos</li>
-                <li><strong className="text-gold">Celular / Toque:</strong> Botões direcionais, ⚡ (correr), ✋ (interagir) e ⤒ (pular)</li>
+                <li><strong className="text-gold">Celular / Toque:</strong> Botões direcionais, ⚡ (correr), ⇄ (trocar), ✋ (interagir) e ⤒ (pular)</li>
               </ul>
             </div>
+
+            {/* Backup & Modo Off-line */}
+            <div className="glass rounded-2xl p-4 text-left text-xs text-muted-foreground w-full max-w-md space-y-3 border border-gold/25">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-sm text-foreground font-semibold">{uiExtrasText.backupTitle}</span>
+                <span className={`text-[11px] px-2 py-0.5 rounded-full ${offlineReady ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/15 text-amber-200"}`}>
+                  {offlineReady ? "✅ Off-line pronto" : "🌐 Off-line pós-publicação"}
+                </span>
+              </div>
+              <p className="leading-relaxed">
+                {uiExtrasText.backupHint} ({offlineReady ? uiExtrasText.offlineReady : uiExtrasText.offlinePending}).
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    click();
+                    const blob = new Blob([exportBackupJson(save, custom)], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = "nossa-historia-backup.json";
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    setBackupMessage("Backup exportado com sucesso!");
+                  }}
+                >
+                  <Download className="w-4 h-4 mr-1.5" />
+                  {uiExtrasText.exportBtn}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => importInputRef.current?.click()}
+                >
+                  <Upload className="w-4 h-4 mr-1.5" />
+                  {uiExtrasText.importBtn}
+                </Button>
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={async (ev) => {
+                    const file = ev.currentTarget.files?.[0];
+                    ev.currentTarget.value = "";
+                    if (!file) return;
+                    try {
+                      const raw = await file.text();
+                      const imported = parseBackupJson(raw);
+                      update(() => imported.save);
+                      audio.setVolumes(imported.save.musicVolume, imported.save.sfxVolume, imported.save.muted);
+                      if (imported.customizations && typeof imported.customizations === "object") {
+                        const nextCustom = imported.customizations as FamilyCustomizations;
+                        saveCustomizations(nextCustom);
+                        setCustom(nextCustom);
+                      }
+                      setBackupMessage("Backup restaurado com sucesso!");
+                    } catch (err) {
+                      setBackupMessage(err instanceof Error ? err.message : "Não foi possível importar o arquivo.");
+                    }
+                  }}
+                />
+              </div>
+              {backupMessage && <p role="status" className="text-gold font-semibold">{backupMessage}</p>}
+            </div>
+
+            <MenuBtn
+              onClick={() => {
+                click();
+                setScreen("admin");
+              }}
+            >
+              <span className="inline-flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4" />
+                {uiExtrasText.adminTitle}
+              </span>
+            </MenuBtn>
+
             <MenuBtn
               onClick={() => {
                 click();
@@ -890,12 +1037,53 @@ export function GameApp() {
           </Panel>
         )}
 
+        {screen === "admin" && (
+          <AdminPanel
+            custom={custom}
+            chapters={effectiveChapters}
+            memories={effectiveMemories}
+            onChange={(next) => {
+              saveCustomizations(next);
+              setCustom(next);
+            }}
+            onReset={() => {
+              resetCustomizations();
+              setCustom({});
+            }}
+            back={() => setScreen("settings")}
+          />
+        )}
+
         {screen === "complete" && result && (
           <div className="animate-in fade-in zoom-in duration-700 max-w-lg mx-auto">
             <div className="text-6xl">💛</div>
             <h2 className="font-display text-3xl md:text-4xl mt-3 title-glow font-bold">Fase {result.chapter} Concluída!</h2>
             {result.memoryTitle && <p className="mt-2 text-gold font-display text-lg">Nova memória: {result.memoryTitle}</p>}
             <div className="font-display text-3xl text-gold mt-4 font-bold">{result.score} pontos</div>
+
+            {result.breakdown && (
+              <div className="mt-4 glass rounded-2xl p-4 border border-gold/30 text-left text-xs space-y-1.5 max-w-sm mx-auto">
+                <div className="font-display text-gold font-bold text-sm mb-1">{uiExtrasText.completeSummaryTitle}</div>
+                <div className="flex justify-between">
+                  <span>✨ Lembranças ({result.collected ?? 0}/{result.total ?? 4})</span>
+                  <span className="font-semibold text-amber-200">+{result.breakdown.collectibles} pts</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>💛 Corações ({result.hearts ?? 0}/{result.heartsTotal ?? 8})</span>
+                  <span className="font-semibold text-amber-200">+{result.breakdown.hearts} pts</span>
+                </div>
+                {result.breakdown.interactions > 0 && (
+                  <div className="flex justify-between">
+                    <span>🎢 Aventuras & Interações</span>
+                    <span className="font-semibold text-amber-200">+{result.breakdown.interactions} pts</span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-1 border-t border-white/10">
+                  <span>🏁 Conclusão da Fase</span>
+                  <span className="font-semibold text-gold">+{result.breakdown.completion} pts</span>
+                </div>
+              </div>
+            )}
 
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {result.newMedals.map((m) => (
@@ -909,7 +1097,7 @@ export function GameApp() {
               <div className="mt-6 p-4 glass rounded-2xl border border-gold/50 text-left">
                 <p className="text-xs md:text-sm text-foreground/90 italic leading-relaxed">{endingMessage}</p>
                 <div className="mt-3 text-right font-display text-gold text-xs">
-                  Eduardo, Danelle, Davi, Miguel e Daniel
+                  {effectiveNames.hero}, {effectiveNames.heroine}, {effectiveNames.twin1}, {effectiveNames.twin2} e {effectiveNames.youngest}
                 </div>
               </div>
             )}
@@ -987,7 +1175,13 @@ export function GameApp() {
                     if (mode === "newGame") {
                       playChapter(1, true);
                     } else {
-                      update(() => ({ ...defaultSave(), volume: save.volume, muted: save.muted }));
+                      update(() => ({
+                        ...defaultSave(),
+                        volume: save.volume,
+                        musicVolume: save.musicVolume,
+                        sfxVolume: save.sfxVolume,
+                        muted: save.muted,
+                      }));
                     }
                   }}
                 >
@@ -1203,7 +1397,17 @@ function PhoneMinigame({
   );
 }
 
-function TouchControls({ bridge }: { bridge: Bridge }) {
+function TouchControls({
+  bridge,
+  showSwitch,
+  canSwitch,
+  onSwitch,
+}: {
+  bridge: Bridge;
+  showSwitch?: boolean;
+  canSwitch?: boolean;
+  onSwitch?: () => void;
+}) {
   const [sprint, setSprint] = useState(false);
 
   const toggleSprint = () => {
@@ -1242,7 +1446,17 @@ function TouchControls({ bridge }: { bridge: Bridge }) {
           ⚡
         </button>
       </div>
-      <div className="flex gap-3">
+      <div className="flex gap-2.5 items-end">
+        {showSwitch && (
+          <button
+            onClick={onSwitch}
+            disabled={!canSwitch}
+            aria-label={companionText.switch}
+            className="glass rounded-full w-12 h-12 text-lg flex items-center justify-center active:scale-90 touch-none shadow-lg border border-gold/30 text-gold disabled:opacity-40"
+          >
+            ⇄
+          </button>
+        )}
         <button className={b} {...hold("act")} aria-label="Interagir">
           ✋
         </button>
@@ -1255,26 +1469,198 @@ function TouchControls({ bridge }: { bridge: Bridge }) {
 }
 
 function VolumeControl({ save, update }: { save: Save; update: (f: (s: Save) => Save) => void }) {
-  const set = (v: number, m: boolean) => {
-    audio.setVolume(v, m);
-    update((s) => ({ ...s, volume: v, muted: m }));
+  const setAudio = (musicVol: number, sfxVol: number, muted: boolean) => {
+    audio.setVolumes(musicVol, sfxVol, muted);
+    update((s) => ({ ...s, volume: musicVol, musicVolume: musicVol, sfxVolume: sfxVol, muted }));
   };
   return (
-    <div className="glass rounded-2xl p-4 flex items-center gap-3 w-full max-w-xs border border-gold/20">
-      <button onClick={() => set(save.volume, !save.muted)} aria-label="Silenciar" className="text-2xl">
-        {save.muted ? "🔇" : "🔊"}
-      </button>
-      <input
-        type="range"
-        min={0}
-        max={1}
-        step={0.05}
-        value={save.volume}
-        onChange={(e) => set(Number(e.target.value), false)}
-        className="flex-1 accent-[var(--gold)] cursor-pointer"
-        aria-label="Volume"
-      />
+    <div className="glass rounded-2xl p-4 w-full max-w-xs border border-gold/20 space-y-3 text-xs">
+      <div className="flex items-center justify-between">
+        <span className="font-display text-sm text-foreground font-semibold">Áudio</span>
+        <button
+          onClick={() => setAudio(save.musicVolume, save.sfxVolume, !save.muted)}
+          aria-label={save.muted ? "Ativar som" : "Silenciar"}
+          className="text-xl px-2 py-0.5 rounded-lg hover:bg-white/10"
+        >
+          {save.muted ? "🔇 Mudo" : "🔊 Som"}
+        </button>
+      </div>
+      <label className="flex items-center gap-2.5">
+        <span className="w-16 text-gold font-semibold">🎵 Música</span>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={save.musicVolume}
+          onChange={(e) => setAudio(Number(e.target.value), save.sfxVolume, false)}
+          className="flex-1 accent-[var(--gold)] cursor-pointer"
+          aria-label="Volume da música"
+        />
+      </label>
+      <label className="flex items-center gap-2.5">
+        <span className="w-16 text-gold font-semibold">✨ Efeitos</span>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={save.sfxVolume}
+          onChange={(e) => setAudio(save.musicVolume, Number(e.target.value), false)}
+          className="flex-1 accent-[var(--gold)] cursor-pointer"
+          aria-label="Volume dos efeitos"
+        />
+      </label>
     </div>
+  );
+}
+
+function AdminPanel({
+  custom,
+  chapters,
+  memories,
+  onChange,
+  onReset,
+  back,
+}: {
+  custom: FamilyCustomizations;
+  chapters: { n: number; title: string; subtitle: string; objective: string }[];
+  memories: Memory[];
+  onChange: (next: FamilyCustomizations) => void;
+  onReset: () => void;
+  back: () => void;
+}) {
+  const effectiveNames = getEffectiveNames(custom);
+  const [status, setStatus] = useState("");
+  const nameEntries: [keyof typeof names, string][] = [
+    ["hero", "Protagonista (Eduardo)"],
+    ["heroine", "Protagonista (Danelle)"],
+    ["cousin", "Prima (Mariana)"],
+    ["twin1", "Gêmeo 1 (Davi)"],
+    ["twin2", "Gêmeo 2 (Miguel)"],
+    ["youngest", "Caçula (Daniel)"],
+  ];
+
+  return (
+    <Panel title={uiExtrasText.adminTitle} back={back}>
+      <p className="text-xs text-muted-foreground w-full max-w-lg mb-2">{uiExtrasText.adminSubtitle}</p>
+      {status && <p role="status" className="text-xs text-gold font-semibold w-full max-w-lg">{status}</p>}
+
+      <div className="glass rounded-2xl p-4 w-full max-w-lg border border-gold/25 space-y-2.5">
+        <div className="font-display text-sm font-bold text-gold">Nomes da Família</div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {nameEntries.map(([key, label]) => (
+            <label key={key} className="text-left text-[11px] text-muted-foreground space-y-1">
+              <span>{label}</span>
+              <input
+                type="text"
+                value={effectiveNames[key]}
+                onChange={(e) => {
+                  onChange({ ...custom, names: { ...(custom.names || {}), [key]: e.target.value } });
+                  setStatus("Alterações salvas automaticamente neste aparelho.");
+                }}
+                className="w-full rounded-lg bg-slate-900/80 border border-white/15 px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-gold"
+              />
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div className="glass rounded-2xl p-4 w-full max-w-lg border border-gold/25 space-y-3">
+        <div className="font-display text-sm font-bold text-gold">Capítulos (1 a 14)</div>
+        <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
+          {chapters.map((c) => (
+            <div key={c.n} className="border-b border-white/10 pb-2.5 space-y-1.5 text-left">
+              <div className="text-xs font-bold text-gold">Fase {c.n}</div>
+              <input
+                type="text"
+                value={c.title}
+                aria-label={`Título da fase ${c.n}`}
+                onChange={(e) => {
+                  onChange({
+                    ...custom,
+                    chapters: {
+                      ...(custom.chapters || {}),
+                      [c.n]: { ...(custom.chapters?.[c.n] || {}), title: e.target.value },
+                    },
+                  });
+                  setStatus("Alterações salvas automaticamente neste aparelho.");
+                }}
+                className="w-full rounded-lg bg-slate-900/80 border border-white/15 px-2.5 py-1 text-xs text-foreground"
+              />
+              <input
+                type="text"
+                value={c.objective}
+                aria-label={`Objetivo da fase ${c.n}`}
+                onChange={(e) => {
+                  onChange({
+                    ...custom,
+                    chapters: {
+                      ...(custom.chapters || {}),
+                      [c.n]: { ...(custom.chapters?.[c.n] || {}), objective: e.target.value },
+                    },
+                  });
+                  setStatus("Alterações salvas automaticamente neste aparelho.");
+                }}
+                className="w-full rounded-lg bg-slate-900/80 border border-white/15 px-2.5 py-1 text-[11px] text-muted-foreground"
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="glass rounded-2xl p-4 w-full max-w-lg border border-gold/25 space-y-3">
+        <div className="font-display text-sm font-bold text-gold">Textos do Álbum de Memórias</div>
+        <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
+          {memories.map((m) => (
+            <div key={m.id} className="border-b border-white/10 pb-2.5 space-y-1.5 text-left">
+              <div className="text-xs font-bold text-gold">{m.emoji} {m.title}</div>
+              <input
+                type="text"
+                value={m.title}
+                aria-label={`Título da memória ${m.id}`}
+                onChange={(e) => {
+                  onChange({
+                    ...custom,
+                    memories: {
+                      ...(custom.memories || {}),
+                      [m.id]: { ...(custom.memories?.[m.id] || {}), title: e.target.value },
+                    },
+                  });
+                  setStatus("Alterações salvas automaticamente neste aparelho.");
+                }}
+                className="w-full rounded-lg bg-slate-900/80 border border-white/15 px-2.5 py-1 text-xs text-foreground"
+              />
+              <textarea
+                rows={2}
+                value={m.text}
+                aria-label={`Texto da memória ${m.id}`}
+                onChange={(e) => {
+                  onChange({
+                    ...custom,
+                    memories: {
+                      ...(custom.memories || {}),
+                      [m.id]: { ...(custom.memories?.[m.id] || {}), text: e.target.value },
+                    },
+                  });
+                  setStatus("Alterações salvas automaticamente neste aparelho.");
+                }}
+                className="w-full rounded-lg bg-slate-900/80 border border-white/15 px-2.5 py-1 text-[11px] text-foreground"
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <MenuBtn
+        onClick={() => {
+          onReset();
+          setStatus("Textos e nomes restaurados para o padrão original.");
+        }}
+      >
+        Restaurar Padrão Original
+      </MenuBtn>
+    </Panel>
   );
 }
 

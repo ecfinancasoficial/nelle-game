@@ -7,9 +7,12 @@ class AudioEngine {
   ctx: AudioContext | null = null;
   master!: GainNode;
   musicGain!: GainNode;
+  sfxGain!: GainNode;
   timer: number | null = null;
   step = 0;
   vol = 0.7;
+  musicVol = 0.7;
+  sfxVol = 0.7;
   muted = false;
   currentTheme: ThemeName = "romantic";
 
@@ -23,19 +26,30 @@ class AudioEngine {
     this.master = this.ctx.createGain();
     this.master.connect(this.ctx.destination);
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0.32;
     this.musicGain.connect(this.master);
+    this.sfxGain = this.ctx.createGain();
+    this.sfxGain.connect(this.master);
     this.apply();
   }
 
   setVolume(v: number, muted: boolean) {
-    this.vol = Math.max(0, Math.min(1, v));
+    const clamped = Math.max(0, Math.min(1, v));
+    this.setVolumes(clamped, clamped, muted);
+  }
+
+  setVolumes(musicVol: number, sfxVol: number, muted: boolean) {
+    this.musicVol = Math.max(0, Math.min(1, musicVol));
+    this.sfxVol = Math.max(0, Math.min(1, sfxVol));
+    this.vol = this.musicVol;
     this.muted = muted;
     this.apply();
   }
 
   apply() {
-    if (this.ctx) this.master.gain.value = this.muted ? 0 : this.vol;
+    if (!this.ctx) return;
+    this.master.gain.value = this.muted ? 0 : 1;
+    this.musicGain.gain.value = this.musicVol * 0.34;
+    this.sfxGain.gain.value = this.sfxVol;
   }
 
   tone(freq: number, dur: number, type: OscillatorType, gain: number, dest?: AudioNode, when = 0) {
@@ -49,12 +63,12 @@ class AudioEngine {
     g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.06, dur / 3));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g);
-    g.connect(dest ?? this.master);
+    g.connect(dest ?? this.sfxGain);
     o.start(t);
     o.stop(t + dur + 0.05);
   }
 
-  noise(dur: number, gain: number, when = 0) {
+  noise(dur: number, gain: number, when = 0, dest?: AudioNode) {
     if (!this.ctx) return;
     const bufferSize = this.ctx.sampleRate * dur;
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
@@ -74,7 +88,7 @@ class AudioEngine {
 
     noise.connect(filter);
     filter.connect(g);
-    g.connect(this.master);
+    g.connect(dest ?? this.sfxGain);
     noise.start(t);
   }
 
@@ -108,10 +122,10 @@ class AudioEngine {
           this.tone(60, 0.18, "sine", 0.28, this.musicGain);
         }
         if (beat === 2 || beat === 6) {
-          this.noise(0.12, 0.18);
+          this.noise(0.12, 0.18, 0, this.musicGain);
         }
         // Chimbal contínuo
-        this.noise(0.04, 0.06);
+        this.noise(0.04, 0.06, 0, this.musicGain);
 
         // Guitarra distorcida/harmônicos (sawtooth com filtro)
         const note = currentChord[beat % currentChord.length]!;
@@ -148,6 +162,24 @@ class AudioEngine {
           // Pequeno sino sagrado
           this.tone(1046.5, 0.8, "sine", 0.04, this.musicGain);
         }
+        this.step++;
+      } else if (this.currentTheme === "celebration") {
+        // Família reunida / Chegada dos filhos / Esperança (F - G - Am - C)
+        const chords = [
+          [349.23, 440.0, 523.25], // F
+          [392.0, 493.88, 587.33], // G
+          [220.0, 261.63, 329.63], // Am
+          [261.63, 329.63, 392.0], // C
+        ];
+        const c = chords[Math.floor(this.step / 8) % chords.length]!;
+        const i = this.step % 8;
+        if (i === 0) {
+          c.forEach((f) => this.tone(f / 2, 2.8, "sine", 0.11, this.musicGain));
+        }
+        const melodyOrder = [0, 1, 2, 1, 2, 1, 0, 2];
+        const note = c[melodyOrder[i]!]! * (i === 4 || i === 7 ? 2 : 1);
+        this.tone(note, 0.65, "triangle", 0.08, this.musicGain);
+        if (i === 6) this.tone(note * 2, 0.45, "sine", 0.04, this.musicGain);
         this.step++;
       } else {
         // Romântico / Celebrativo: Suave arpejo em Ré Maior (original refinado)

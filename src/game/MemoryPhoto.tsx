@@ -6,7 +6,17 @@ import { albumPhotoText } from "./content";
 
 const PHOTO_CHANGED = "nh-album-photo-changed";
 
-export function MemoryPhoto({ id, title, fallback }: { id: string; title: string; fallback?: string | undefined }) {
+export function MemoryPhoto({
+  id,
+  title,
+  fallback,
+  compact = false,
+}: {
+  id: string;
+  title: string;
+  fallback?: string | undefined;
+  compact?: boolean;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [url, setUrl] = useState<string | null>(null);
@@ -78,6 +88,17 @@ export function MemoryPhoto({ id, title, fallback }: { id: string; title: string
   };
 
   const image = url || fallback;
+  if (compact) {
+    if (!image) return null;
+    return (
+      <div className="relative w-full mb-3">
+        <img src={image} alt={url ? `Foto pessoal — ${title}` : "Foto da aventura na montanha-russa"} className="w-full aspect-video object-cover rounded-lg bg-night" />
+        <span className="absolute top-2 right-2 text-[10px] px-2 py-0.5 rounded-full bg-night/80 text-gold border border-gold/40 font-semibold">
+          {url ? "📸 Foto real" : "🎢 Aventura"}
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="w-full text-left" aria-label={`Foto de ${title}`}>
       {image && <img src={image} alt={url ? `Foto pessoal — ${title}` : "Foto da aventura na montanha-russa"} className="w-full aspect-video object-contain rounded-md bg-night mb-3" />}

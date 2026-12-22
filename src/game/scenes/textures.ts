@@ -48,7 +48,7 @@ function person(s: Phaser.Scene, key: string, o: PersonOpts) {
     return;
   }
 
-  // Eduardo deslizando no toboágua com boia
+  // Personagem deslizando no toboágua com boia
   if (o.slide) {
     const g = s.make.graphics({ x: 0, y: 0 }, false);
     // Boia circular vermelha e amarela
@@ -59,7 +59,13 @@ function person(s: Phaser.Scene, key: string, o: PersonOpts) {
     g.fillStyle(0x0284c7);
     g.fillEllipse(32, 54, 12, 6);
 
-    // Corpo de Eduardo inclinado se divertindo
+    // Cabelo longo atrás (para Danelle na boia)
+    if (o.long) {
+      g.fillStyle(o.hair);
+      g.fillRoundedRect(14, 10, 36, 36, 12);
+    }
+
+    // Corpo inclinado se divertindo
     g.fillStyle(o.shirt);
     g.fillRoundedRect(22, 28, 20, 22, 6);
 
@@ -208,6 +214,7 @@ export function makeTextures(s: Phaser.Scene) {
   // Danelle
   person(s, "danelle", { shirt: 0xf59e0b, pants: 0xf59e0b, hair: 0x542616, long: true, skin: 0xf0c4a0 });
   person(s, "danelle_bride", { shirt: 0xffffff, pants: 0xffffff, hair: 0x542616, long: true, skin: 0xf0c4a0, veil: true });
+  person(s, "danelle_slide", { shirt: 0xf59e0b, pants: 0xf59e0b, hair: 0x542616, long: true, skin: 0xf0c4a0, slide: true });
 
   // Mariana
   person(s, "mariana", { shirt: 0xec4899, pants: 0xdb2777, hair: 0x3d1d11, long: true, skin: 0xebd0b5 });

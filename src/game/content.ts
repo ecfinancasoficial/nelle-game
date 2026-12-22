@@ -55,11 +55,25 @@ export const characterProfiles: Record<string, CharacterProfile> = {
 
 export const chapterHints: Record<number, string> = {
   1: "Dica: Use ◀ ▶ (A/D) para andar, Shift para correr e aperte Pular 2x no ar para Salto Duplo!",
-  3: "Dica: Suba a escada da torre azul à frente para descer no Toboágua! 🏊",
+  2: "Dica: Pressione T ou C (ou o botão ⇄) para alternar entre Eduardo e Danelle! ✨",
+  3: "Dica: Suba a torre azul para descer no Toboágua! Use T/C (ou ⇄) para trocar entre Eduardo e Danelle.",
   4: "Dica: Recolha as lembranças pelas plataformas e vá até o carro para enviar o pedido 💍",
   7: "Dica: Avance pelo cenário para visitar Gramado, Fernando de Noronha e Maragogi!",
   8: "Dica: Cada lembrança coletada ajuda a erguer uma nova parte da nossa casa em Recife! 🧱",
   10: "Dica mágica: Clique ou toque no céu para estourar fogos de artifício sobre o castelo! 🎆",
+};
+
+export const uiExtrasText = {
+  landmarkLabel: "💛 Ponto de Encontro",
+  completeSummaryTitle: "Resumo da Fase",
+  backupTitle: "Backup & Modo Off-line",
+  backupHint: "Exporte seu progresso para guardar uma cópia segura ou restaurar em outro aparelho (fotos privadas permanecem neste navegador).",
+  exportBtn: "Exportar Progresso (.json)",
+  importBtn: "Importar Backup (.json)",
+  offlineReady: "Modo off-line pronto neste aparelho",
+  offlinePending: "Off-line ativo na versão publicada após o primeiro carregamento",
+  adminTitle: "Área da Família (Personalizar)",
+  adminSubtitle: "Edite nomes, títulos ou textos das lembranças do álbum sem perder os dados originais.",
 };
 
 export type Memory = {

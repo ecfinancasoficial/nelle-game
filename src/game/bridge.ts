@@ -40,7 +40,21 @@ export type GameEvent =
   | { type: "incomplete_prompt"; missingItems: number; needMariana: boolean }
   | { type: "ride_photo"; image: string }
   | { type: "sfx"; name: "jump" | "collect" | "heart" | "success" | "land" | "snap" | "firework" | "rock" | "chime" | "blip" }
-  | { type: "complete"; chapter?: number; collected?: number; total?: number; hearts: number; heartsTotal: number; score: number };
+  | {
+      type: "complete";
+      chapter?: number;
+      collected?: number;
+      total?: number;
+      hearts: number;
+      heartsTotal: number;
+      score: number;
+      breakdown?: {
+        collectibles: number;
+        hearts: number;
+        interactions: number;
+        completion: number;
+      };
+    };
 
 export type Bridge = {
   input: { left: boolean; right: boolean; jump: boolean; act: boolean; run: boolean };
